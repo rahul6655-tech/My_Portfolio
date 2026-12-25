@@ -1,0 +1,52 @@
+import { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { publicApi } from '../services/api.js';
+
+const PortfolioContext = createContext(null);
+
+export function PortfolioProvider({ children }) {
+  const [data, setData] = useState({
+    profile: null,
+    skills: [],
+    projects: [],
+    posts: [],
+    experiences: [],
+    education: [],
+  });
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+
+  const refreshPortfolio = useCallback(async () => {
+    try {
+      setError(null);
+      const next = await publicApi.getPortfolio();
+      setData({
+        profile: next.profile || null,
+        skills: next.skills || [],
+        projects: next.projects || [],
+        posts: next.posts || [],
+        experiences: next.experiences || [],
+        education: next.education || [],
+      });
+    } catch (err) {
+      setError(err.message || 'Unable to load portfolio data.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    refreshPortfolio();
+  }, [refreshPortfolio]);
+
+  return (
+    <PortfolioContext.Provider value={{ ...data, loading, error, refreshPortfolio }}>
+      {children}
+    </PortfolioContext.Provider>
+  );
+}
+
+export function usePortfolio() {
+  const ctx = useContext(PortfolioContext);
+  if (!ctx) throw new Error('usePortfolio must be used inside PortfolioProvider');
+  return ctx;
+}

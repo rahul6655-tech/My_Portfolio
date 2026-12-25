@@ -1,0 +1,66 @@
+#!/usr/bin/env node
+require('dotenv').config();
+const http = require('node:http');
+const crypto = require('node:crypto');
+const debug = require('debug')('portfolio-backend:server');
+
+const connectDB = require('../config/db');
+const { seedDatabaseIfNeeded } = require('../utils/seed');
+const app = require('../app');
+
+if (!process.env.JWT_SECRET) {
+  process.env.JWT_SECRET = crypto.randomBytes(32).toString('hex');
+  console.warn('[security] JWT_SECRET missing — generated an ephemeral session secret.');
+}
+
+const port = normalizePort(process.env.PORT || '5000');
+app.set('port', port);
+
+const server = http.createServer(app);
+
+async function bootstrap() {
+  try {
+    await connectDB();
+    await seedDatabaseIfNeeded();
+    server.listen(port);
+    server.on('error', onError);
+    server.on('listening', onListening);
+  } catch (err) {
+    console.error('[startup error] Could not start backend:', err.message);
+    console.error('[hint] Make sure MongoDB is running or set MONGODB_URI in backend/.env to your Atlas connection string.');
+    process.exit(1);
+  }
+}
+
+bootstrap();
+
+function normalizePort(val) {
+  const parsed = parseInt(val, 10);
+  if (Number.isNaN(parsed)) return val;
+  if (parsed >= 0) return parsed;
+  return false;
+}
+
+function onError(error) {
+  if (error.syscall !== 'listen') throw error;
+  const bind = typeof port === 'string' ? `Pipe ${port}` : `Port ${port}`;
+  switch (error.code) {
+    case 'EACCES':
+      console.error(`${bind} requires elevated privileges`);
+      process.exit(1);
+      break;
+    case 'EADDRINUSE':
+      console.error(`${bind} is already in use`);
+      process.exit(1);
+      break;
+    default:
+      throw error;
+  }
+}
+
+function onListening() {
+  const addr = server.address();
+  const bind = typeof addr === 'string' ? `pipe ${addr}` : `port ${addr.port}`;
+  debug(`Listening on ${bind}`);
+  console.log(`[server] Express API running on http://localhost:${addr.port}`);
+}

@@ -1,0 +1,274 @@
+const crypto = require('node:crypto');
+const bcrypt = require('bcryptjs');
+const Admin = require('../models/Admin');
+const Profile = require('../models/Profile');
+const Skill = require('../models/Skill');
+const Project = require('../models/Project');
+const Experience = require('../models/Experience');
+const Education = require('../models/Education');
+
+const INITIAL_PROFILE = {
+  name: 'Rahul Patel',
+  greeting: 'Hi, I am Rahul Patel,',
+  role: 'Web Developer',
+  bio: 'Computer Engineering student and aspiring Web Developer with hands-on experience in front-end development and responsive web design. Proficient in HTML, CSS, JavaScript, React.js, Bootstrap, Tailwind CSS, and Material UI, with knowledge of Node.js, MongoDB, MySQL, and API integration. Passionate about building responsive, user-friendly, and visually appealing web applications.',
+  aboutHeadline: 'Building clean, responsive, and user-focused web applications with modern React and MERN stack fundamentals.',
+  aboutText: 'Computer Engineering student and aspiring Web Developer with hands-on experience in front-end development and responsive web design. Proficient in HTML, CSS, JavaScript, React.js, Bootstrap, Tailwind CSS, and Material UI, with knowledge of Node.js, MongoDB, MySQL, and API integration. Passionate about building responsive, user-friendly, and visually appealing web applications.',
+  phone: '7778816655',
+  email: 'rahul27303@gmail.com',
+  address: 'Chikhli Ghje Navsari, Gujarat – 396521',
+  avatarUrl: '/images/rahul-photo.jpg',
+  resumeUrl: '/api/public/resume',
+  copyrightText: 'Copyright ©2026 Rahul Patel. All rights reserved.',
+  socials: {
+    github: 'https://github.com',
+    linkedin: 'https://linkedin.com',
+    instagram: 'https://instagram.com',
+  },
+};
+
+const INITIAL_EXPERIENCES = [
+  {
+    role: 'React.js Intern',
+    company: 'INFOLABZ IT SERVICES PVT. LTD',
+    duration: '3 Weeks',
+    period: 'July 2026',
+    order: 1,
+    highlights: [
+      'Developed responsive web applications using React.js, JavaScript (ES6+), HTML, CSS, and Bootstrap.',
+      'Built reusable React components using component-based architecture for maintainable and scalable UI development.',
+      'Integrated REST APIs to fetch and display dynamic data within React applications.',
+      'Implemented React Hooks (useState, useEffect) for state management, API handling, and dynamic UI updates.',
+      'Developed API-driven features and handled user interactions, forms, conditional rendering, and application workflows.',
+      'Used Git and GitHub for version control, code management, and collaborative development.',
+      'Debugged and tested applications to resolve UI, functionality, and API integration issues, following modern frontend development practices.',
+    ],
+  },
+];
+
+const INITIAL_EDUCATION = [
+  {
+    degree: 'Bachelor of Engineering (B.E.) – Computer Engineering',
+    institution: 'Prime Institute of Engineering and Technology',
+    yearOrStatus: 'Currently Pursuing (7th Semester)',
+    order: 1,
+  },
+  {
+    degree: 'Diploma in Computer Engineering',
+    institution: 'Government Polytechnic College, Waghai',
+    yearOrStatus: '2024',
+    order: 2,
+  }
+];
+
+const INITIAL_SKILLS = [
+  // Technical Expertise from resume
+  { name: 'HTML & CSS', category: 'Frontend', level: 92, icon: 'FaHtml5', description: 'Semantic HTML5 markup and modern responsive CSS3 layouts.', order: 1 },
+  { name: 'JavaScript', category: 'Frontend', level: 88, icon: 'SiJavascript', description: 'ES6+ features, async/await, DOM workflows, and API handling.', order: 2 },
+  { name: 'React.js', category: 'Frontend', level: 90, icon: 'FaReact', description: 'Reusable components, Hooks (useState, useEffect), and dynamic UIs.', order: 3 },
+  { name: 'Bootstrap', category: 'Frontend', level: 86, icon: 'FaBootstrap', description: 'Rapid mobile-first responsive grids and component styling.', order: 4 },
+  { name: 'Tailwind CSS', category: 'Frontend', level: 91, icon: 'SiTailwindcss', description: 'Utility-first custom design tokens and clean modern interfaces.', order: 5 },
+  { name: 'Material UI', category: 'Frontend', level: 82, icon: 'FaLayerGroup', description: 'Accessible prebuilt React UI components and theming.', order: 6 },
+  { name: 'Responsive Web Design', category: 'Frontend', level: 92, icon: 'FaMobileAlt', description: 'Consistent UX across desktop, tablet, and mobile viewports.', order: 7 },
+  { name: 'Front-End Development', category: 'Frontend', level: 90, icon: 'FaCode', description: 'Interactive forms, conditional rendering, and clean UI architecture.', order: 8 },
+  { name: 'API Integration', category: 'Backend', level: 85, icon: 'FaServer', description: 'REST API fetching, error handling, and dynamic state updates.', order: 9 },
+  { name: 'Node.js', category: 'Backend', level: 80, icon: 'FaNodeJs', description: 'Express APIs, middleware, routing, and server-side validation.', order: 10 },
+  { name: 'MongoDB', category: 'Database', level: 80, icon: 'SiMongodb', description: 'Document modeling, CRUD queries, and Mongoose schemas.', order: 11 },
+  { name: 'MySQL', category: 'Database', level: 78, icon: 'FaDatabase', description: 'Relational tables, SQL queries, and structured data storage.', order: 12 },
+  { name: 'C & C++', category: 'Languages', level: 80, icon: 'SiCplusplus', description: 'Core programming fundamentals, logic, and data structures.', order: 13 },
+  // Soft Skills from resume
+  { name: 'Teamwork', category: 'Soft Skills', level: 92, icon: 'FaUsers', description: 'Strong collaborator using Git/GitHub and agile team workflows.', order: 14 },
+  { name: 'Leadership', category: 'Soft Skills', level: 86, icon: 'FaStar', description: 'Guiding group tasks clearly and taking initiative on features.', order: 15 },
+  { name: 'Time Management', category: 'Soft Skills', level: 88, icon: 'FaClock', description: 'Organizing academic, internship, and project deadlines smoothly.', order: 16 },
+  { name: 'Quick Learning', category: 'Soft Skills', level: 94, icon: 'FaBolt', description: 'Fast at picking up new frameworks, tools, and best practices.', order: 17 },
+];
+
+const INITIAL_PROJECTS = [
+  {
+    title: 'Smart Billing System',
+    headline: 'Smart Billing System — Responsive React Billing App',
+    year: '2026',
+    category: 'React.js, Web App',
+    detailCategory: 'React.js, HTML, CSS, JavaScript',
+    techStack: 'React.js, HTML, CSS, JavaScript',
+    summary: 'Developed a responsive Smart Billing System using React.js to simplify and manage day-to-day billing operations with dynamic subtotal, total, and product-wise calculations.',
+    thumbnailUrl: '/images/smart-billing.jpg',
+    featured: true,
+    order: 1,
+    highlights: [
+      'Developed a responsive Smart Billing System using React.js to simplify and manage day-to-day billing operations.',
+      'Designed an intuitive and user-friendly interface for managing products, quantities, pricing, and billing details.',
+      'Implemented dynamic bill calculations, including subtotal, total amount, and product-wise billing information using React.js.',
+      'Created reusable React components to maintain a structured and scalable frontend architecture.',
+      'Optimized the interface for multiple screen sizes, ensuring a smooth and consistent user experience.',
+    ],
+    contentBlocks: [
+      {
+        heading: 'Overview & Goal',
+        subheading: 'Simplifying Day-to-Day Billing',
+        body: 'Built a responsive Smart Billing System in React.js focused on fast product entry, live quantity updates, and instant calculation of subtotals and grand totals without page reloads.',
+        imageUrl: '/images/smart-billing.jpg',
+      },
+      {
+        heading: 'Component Architecture',
+        subheading: 'Reusable & Responsive UI',
+        body: 'Structured the app into clean, maintainable React components for product management, billing rows, and summary totals — optimized smoothly for desktop, tablet, and mobile screens.',
+        imageUrl: '/images/components.jpg',
+      },
+    ],
+    liveUrl: '',
+    repoUrl: '',
+  },
+  {
+    title: 'Smart News Portal',
+    headline: 'Smart News Portal — Modern Responsive News Reader',
+    year: '2026',
+    category: 'React.js, UI Design',
+    detailCategory: 'React.js, HTML, CSS, JavaScript',
+    techStack: 'React.js, HTML, CSS, JavaScript',
+    summary: 'Developed a responsive Smart News Portal using React.js for browsing and reading news with category filters, headline cards, and dynamic interactive frontend features.',
+    thumbnailUrl: '/images/smart-news.jpg',
+    featured: true,
+    order: 2,
+    highlights: [
+      'Developed a responsive Smart News Portal using React.js to provide an engaging platform for browsing and reading news.',
+      'Designed a modern and user-friendly interface with sections for news categories, headlines, and articles.',
+      'Implemented reusable React components for news cards, navigation, categories, and content sections.',
+      'Created dynamic and interactive frontend features using React.js and JavaScript.',
+      'Optimized the website for desktop, tablet, and mobile devices to provide a consistent user experience.',
+    ],
+    contentBlocks: [
+      {
+        heading: 'Modern Reading Experience',
+        subheading: 'Categories, Headlines & Articles',
+        body: 'Designed clean editorial news sections with category navigation, prominent headline cards, and balanced spacing across desktop, tablet, and mobile viewports.',
+        imageUrl: '/images/smart-news.jpg',
+      },
+    ],
+    liveUrl: '',
+    repoUrl: '',
+  },
+  {
+    title: 'MERN Portfolio & 2FA Admin',
+    headline: 'Full-Stack Portfolio Platform with 2FA Admin Console',
+    year: '2026',
+    category: 'MERN Stack, Tailwind',
+    detailCategory: 'React.js, Node.js, Express, MongoDB, Tailwind CSS',
+    techStack: 'React.js, Tailwind CSS, Node.js, Express, MongoDB, Formik, Yup',
+    summary: 'Full-stack personal portfolio inspired by Figma UI with Framer Motion animations, Formik + Yup validation, Toastify alerts, and a hidden MongoDB-powered Admin panel secured by TOTP 2FA.',
+    thumbnailUrl: '/images/dashboard.jpg',
+    featured: true,
+    order: 3,
+    highlights: [
+      'Separate frontend (React + Vite + Tailwind CSS) and backend (express-generator + Node.js + MongoDB + nodemon).',
+      'Client and server validation powered by Formik and Yup with React Toastify notifications.',
+      'Hidden private /admin dashboard protected by bcrypt password hashing and RFC 6238 TOTP 2FA.',
+    ],
+    contentBlocks: [
+      {
+        heading: 'Two-Factor Admin Architecture',
+        subheading: 'Private Content Management',
+        body: 'Only the authenticated administrator can manage projects, skills, experience, education, blog posts, profile details, and contact inbox messages.',
+        imageUrl: '/images/dashboard.jpg',
+      },
+    ],
+    liveUrl: '',
+    repoUrl: '',
+  },
+];
+
+const INITIAL_POSTS = [
+  {
+    title: 'My React.js Internship Learnings at Infolabz',
+    date: '2026-07-28',
+    tags: 'React.js, Internship',
+    excerpt: 'Key takeaways from my 3-week React.js internship at INFOLABZ IT SERVICES PVT. LTD — reusable components, Hooks, REST API integration, and debugging workflows.',
+    content: 'During my 3-week React.js internship at INFOLABZ IT SERVICES PVT. LTD, I built responsive web interfaces using React.js, ES6+ JavaScript, HTML, CSS, and Bootstrap. Working with component-based architecture, useState/useEffect hooks, REST API integration, and Git/GitHub taught me how to write cleaner, maintainable frontend code.',
+    featured: true,
+  },
+  {
+    title: 'Building Dynamic Totals in Smart Billing System',
+    date: '2026-06-15',
+    tags: 'React.js, JavaScript',
+    excerpt: 'How I structured product rows, quantity updates, and instant subtotal/total calculations using clean React state and reusable components.',
+    content: 'Managing live billing calculations requires keeping a single source of truth for line items. By computing subtotals and totals directly from React state whenever quantities or prices change, the UI stays predictable, fast, and easy to extend across desktop and mobile screens.',
+    featured: true,
+  },
+  {
+    title: 'Structuring Express & MongoDB with express-generator',
+    date: '2026-05-04',
+    tags: 'Node.js, MongoDB',
+    excerpt: 'Organizing routes, Mongoose models, middleware, and nodemon cleanly so frontend and backend stay easy to understand and scale.',
+    content: 'Keeping frontend/ and backend/ in separate folders with classic express-generator layout (bin/www, app.js, routes/, models/, middleware/, config/) makes debugging, adding new API endpoints, and connecting MongoDB collections effortless.',
+    featured: false,
+  },
+  {
+    title: 'Form Validation Done Right with Formik & Yup',
+    date: '2026-04-12',
+    tags: 'Formik, Yup',
+    excerpt: 'Pairing declarative Yup schemas on both React forms and Express routes with crisp React Toastify feedback.',
+    content: 'Validating user inputs with Yup on both the frontend (via Formik) and backend middleware prevents bad data from entering MongoDB while giving users immediate, friendly feedback on every form field.',
+    featured: false,
+  },
+];
+
+async function seedDatabaseIfNeeded() {
+  const adminEmail = (process.env.ADMIN_EMAIL || 'rahul27303@gmail.com').trim().toLowerCase();
+  const adminCount = await Admin.countDocuments();
+  if (adminCount === 0) {
+    const adminPassword = process.env.ADMIN_PASSWORD || crypto.randomBytes(12).toString('base64url');
+    const passwordHash = await bcrypt.hash(adminPassword, 10);
+    await Admin.create({
+      email: adminEmail,
+      passwordHash,
+      twoFactorEnabled: true,
+    });
+    if (!process.env.ADMIN_PASSWORD) {
+      console.warn(`[bootstrap] Temporary password for ${adminEmail}: ${adminPassword}`);
+    } else {
+      console.log(`[seed] Created Admin account for ${adminEmail}`);
+    }
+  }
+
+  if ((await Profile.countDocuments()) === 0) {
+    await Profile.create(INITIAL_PROFILE);
+    console.log('[seed] Seeded Rahul Patel profile.');
+  }
+
+  if ((await Experience.countDocuments()) === 0) {
+    await Experience.insertMany(INITIAL_EXPERIENCES);
+    console.log('[seed] Seeded work experience.');
+  }
+
+  if ((await Education.countDocuments()) === 0) {
+    await Education.insertMany(INITIAL_EDUCATION);
+    console.log('[seed] Seeded education.');
+  }
+
+  if ((await Skill.countDocuments()) === 0) {
+    await Skill.insertMany(INITIAL_SKILLS);
+    console.log('[seed] Seeded skills & soft skills.');
+  }
+
+  if ((await Project.countDocuments()) === 0) {
+    await Project.insertMany(INITIAL_PROJECTS);
+    console.log('[seed] Seeded projects.');
+  }
+}
+
+if (require.main === module) {
+  require('dotenv').config();
+  const connectDB = require('../config/db');
+  connectDB()
+    .then(() => seedDatabaseIfNeeded())
+    .then(() => {
+      console.log('[seed] Completed.');
+      process.exit(0);
+    })
+    .catch((err) => {
+      console.error('[seed error]', err);
+      process.exit(1);
+    });
+}
+
+module.exports = { seedDatabaseIfNeeded };
