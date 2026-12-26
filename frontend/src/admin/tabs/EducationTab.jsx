@@ -14,7 +14,7 @@ const educationSchema = Yup.object({
   order: Yup.number().integer().min(1, 'Min order is 1').max(999).required('Order is required'),
 });
 
-export default function EducationTab({ education, onChanged, searchQuery = '', openAddCount = 0 }) {
+export default function EducationTab({ education, onChanged, searchQuery = '', openAddCount = 0, onAddConsumed }) {
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState(null);
 
@@ -22,8 +22,9 @@ export default function EducationTab({ education, onChanged, searchQuery = '', o
     if (openAddCount > 0) {
       setEditing(null);
       setModalOpen(true);
+      onAddConsumed?.();
     }
-  }, [openAddCount]);
+  }, [openAddCount, onAddConsumed]);
 
   const visibleEducation = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();

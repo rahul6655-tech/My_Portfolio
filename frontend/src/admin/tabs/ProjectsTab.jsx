@@ -22,7 +22,7 @@ const projectValidationSchema = Yup.object({
   repoUrl: Yup.string().trim().url('Enter a valid URL (https://...)').nullable().transform((v) => v || ''),
 });
 
-export default function ProjectsTab({ projects, onChanged, searchQuery = '', openAddCount = 0 }) {
+export default function ProjectsTab({ projects, onChanged, searchQuery = '', openAddCount = 0, onAddConsumed }) {
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState(null);
 
@@ -30,8 +30,9 @@ export default function ProjectsTab({ projects, onChanged, searchQuery = '', ope
     if (openAddCount > 0) {
       setEditing(null);
       setModalOpen(true);
+      onAddConsumed?.();
     }
-  }, [openAddCount]);
+  }, [openAddCount, onAddConsumed]);
 
   const visibleProjects = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();

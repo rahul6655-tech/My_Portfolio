@@ -139,6 +139,7 @@ export default function OverviewTab({ overview, onNavigate, searchQuery = '' }) 
       Icon: FaFilePdf,
       tone: stats.hasUploadedResume ? 'bg-emerald-50 text-emerald-600' : 'bg-amber-50 text-amber-600',
       tab: 'profile',
+      subTab: 'contact',
     },
     { label: 'Active Sessions', value: stats.activeSessionsCount ?? 1, Icon: FaShieldAlt, tone: 'bg-slate-100 text-[#1A2138]', tab: 'security' },
   ];
@@ -232,7 +233,7 @@ export default function OverviewTab({ overview, onNavigate, searchQuery = '' }) 
           <button
             key={card.label}
             type="button"
-            onClick={() => onNavigate(card.tab)}
+            onClick={() => onNavigate(card.tab, card.subTab)}
             className="flex items-center gap-3.5 rounded-2xl bg-white p-4 text-left shadow-[0_2px_12px_rgba(15,23,42,0.04)] transition-[transform,box-shadow] duration-200 hover:-translate-y-0.5 hover:shadow-md"
           >
             <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${card.tone}`}>

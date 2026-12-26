@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Formik, Form, Field, ErrorMessage, FieldArray } from 'formik';
 import * as Yup from 'yup';
 import { AnimatePresence, motion } from 'framer-motion';
@@ -52,7 +52,7 @@ const SUB_TABS = [
   { id: 'about', label: 'About', Icon: FaUser, fields: ['aboutHeadline', 'aboutText'] },
   {
     id: 'contact',
-    label: 'Contact & CTA',
+    label: 'Contact, Resume & CTA',
     Icon: FaAddressCard,
     fields: ['phone', 'email', 'address', 'contactIntro', 'ctaEyebrow', 'ctaTitle', 'ctaSubtitle', 'ctaButtonText'],
   },
@@ -74,8 +74,12 @@ const SECTION_ITEMS = [
   { key: 'cta', label: 'Bottom Contact Banner', desc: 'Dark call-to-action card above the footer.' },
 ];
 
-export default function ProfileTab({ profile, onChanged }) {
-  const [subTab, setSubTab] = useState('hero');
+export default function ProfileTab({ profile, onChanged, initialSubTab = 'hero' }) {
+  const [subTab, setSubTab] = useState(initialSubTab);
+
+  useEffect(() => {
+    if (initialSubTab) setSubTab(initialSubTab);
+  }, [initialSubTab]);
 
   return (
     <div className="space-y-5">

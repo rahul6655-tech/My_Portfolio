@@ -49,6 +49,7 @@ export default function AdminPage() {
   const [admin, setAdmin] = useState(null);
   const [overview, setOverview] = useState(null);
   const [activeTab, setActiveTab] = useState('overview');
+  const [profileSubTab, setProfileSubTab] = useState('hero');
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [quickSearch, setQuickSearch] = useState('');
@@ -150,6 +151,19 @@ export default function AdminPage() {
     setAddSignal((prev) => ({ tab: targetTab, count: prev.count + 1 }));
   };
 
+  const clearAddSignal = useCallback(() => {
+    setAddSignal({ tab: '', count: 0 });
+  }, []);
+
+  const navigateToTab = useCallback((tabId, subTab = null) => {
+    setAddSignal({ tab: '', count: 0 });
+    if (tabId === 'profile' && subTab) {
+      setProfileSubTab(subTab);
+    }
+    setActiveTab(tabId);
+    setMobileSidebarOpen(false);
+  }, []);
+
   if (checkingAuth) {
     return (
       <div className="flex min-h-[100dvh] flex-col items-center justify-center gap-4 bg-[#F4F6F9]">
@@ -199,10 +213,7 @@ export default function AdminPage() {
               <button
                 key={id}
                 type="button"
-                onClick={() => {
-                  setActiveTab(id);
-                  setMobileSidebarOpen(false);
-                }}
+                onClick={() => navigateToTab(id)}
                 className={`relative flex w-full items-center justify-between rounded-xl px-3.5 py-2.5 text-[14px] font-semibold transition-colors ${
                   active
                     ? 'text-[#1D6FD8]'
@@ -484,7 +495,7 @@ export default function AdminPage() {
               {activeTab === 'overview' && (
                 <OverviewTab
                   overview={overview}
-                  onNavigate={setActiveTab}
+                  onNavigate={navigateToTab}
                   searchQuery={quickSearch}
                 />
               )}
@@ -494,6 +505,7 @@ export default function AdminPage() {
                   onChanged={handleDataChanged}
                   searchQuery={quickSearch}
                   openAddCount={addSignal.tab === 'projects' ? addSignal.count : 0}
+                  onAddConsumed={clearAddSignal}
                 />
               )}
               {activeTab === 'skills' && (
@@ -502,6 +514,7 @@ export default function AdminPage() {
                   onChanged={handleDataChanged}
                   searchQuery={quickSearch}
                   openAddCount={addSignal.tab === 'skills' ? addSignal.count : 0}
+                  onAddConsumed={clearAddSignal}
                 />
               )}
               {activeTab === 'experience' && (
@@ -510,6 +523,7 @@ export default function AdminPage() {
                   onChanged={handleDataChanged}
                   searchQuery={quickSearch}
                   openAddCount={addSignal.tab === 'experience' ? addSignal.count : 0}
+                  onAddConsumed={clearAddSignal}
                 />
               )}
               {activeTab === 'education' && (
@@ -518,6 +532,7 @@ export default function AdminPage() {
                   onChanged={handleDataChanged}
                   searchQuery={quickSearch}
                   openAddCount={addSignal.tab === 'education' ? addSignal.count : 0}
+                  onAddConsumed={clearAddSignal}
                 />
               )}
               {activeTab === 'messages' && (
@@ -528,7 +543,11 @@ export default function AdminPage() {
                 />
               )}
               {activeTab === 'profile' && (
-                <ProfileTab profile={overview?.profile} onChanged={handleDataChanged} />
+                <ProfileTab
+                  profile={overview?.profile}
+                  onChanged={handleDataChanged}
+                  initialSubTab={profileSubTab}
+                />
               )}
               {activeTab === 'security' && (
                 <SecurityTab

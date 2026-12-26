@@ -26,7 +26,7 @@ const emptySkill = {
   order: 1,
 };
 
-export default function SkillsTab({ skills, onChanged, searchQuery = '', openAddCount = 0 }) {
+export default function SkillsTab({ skills, onChanged, searchQuery = '', openAddCount = 0, onAddConsumed }) {
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState(null);
   const [search, setSearch] = useState('');
@@ -36,8 +36,9 @@ export default function SkillsTab({ skills, onChanged, searchQuery = '', openAdd
     if (openAddCount > 0) {
       setEditing(null);
       setModalOpen(true);
+      onAddConsumed?.();
     }
-  }, [openAddCount]);
+  }, [openAddCount, onAddConsumed]);
 
   const categories = useMemo(() => ['All', ...Array.from(new Set(skills.map((s) => s.category)))], [skills]);
 
@@ -101,13 +102,13 @@ export default function SkillsTab({ skills, onChanged, searchQuery = '', openAdd
       {/* Quick Search & Category Filter */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="relative w-full sm:max-w-xs">
-          <FaSearch className="pointer-events-none absolute left-3.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-light" />
+          <FaSearch className="pointer-events-none absolute left-3.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search skills..."
-            className="input-field pl-9 py-2 text-[14px]"
+            className="input-field !pl-10 py-2 text-[14px]"
           />
         </div>
         <div className="flex flex-wrap gap-1.5">

@@ -15,7 +15,7 @@ const experienceSchema = Yup.object({
   order: Yup.number().integer().min(1, 'Min order is 1').max(999).required('Order is required'),
 });
 
-export default function ExperienceTab({ experiences, onChanged, searchQuery = '', openAddCount = 0 }) {
+export default function ExperienceTab({ experiences, onChanged, searchQuery = '', openAddCount = 0, onAddConsumed }) {
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState(null);
 
@@ -23,8 +23,9 @@ export default function ExperienceTab({ experiences, onChanged, searchQuery = ''
     if (openAddCount > 0) {
       setEditing(null);
       setModalOpen(true);
+      onAddConsumed?.();
     }
-  }, [openAddCount]);
+  }, [openAddCount, onAddConsumed]);
 
   const visibleExperiences = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
