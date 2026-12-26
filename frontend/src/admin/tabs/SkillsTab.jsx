@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Formik, Form, Field, ErrorMessage } from 'formik';
 import * as Yup from 'yup';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -26,22 +26,29 @@ const emptySkill = {
   order: 1,
 };
 
-export default function SkillsTab({ skills, onChanged }) {
+export default function SkillsTab({ skills, onChanged, searchQuery = '', openAddCount = 0 }) {
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState(null);
   const [search, setSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('All');
 
+  useEffect(() => {
+    if (openAddCount > 0) {
+      setEditing(null);
+      setModalOpen(true);
+    }
+  }, [openAddCount]);
+
   const categories = useMemo(() => ['All', ...Array.from(new Set(skills.map((s) => s.category)))], [skills]);
 
   const visibleSkills = useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const q = (search.trim() || searchQuery.trim()).toLowerCase();
     return skills.filter((s) => {
       const catOk = categoryFilter === 'All' || s.category === categoryFilter;
       const qOk = !q || s.name.toLowerCase().includes(q) || s.category.toLowerCase().includes(q);
       return catOk && qOk;
     });
-  }, [skills, search, categoryFilter]);
+  }, [skills, search, searchQuery, categoryFilter]);
 
   const handleMove = async (skill, delta) => {
     const targetOrder = skill.order + delta;
@@ -126,11 +133,11 @@ export default function SkillsTab({ skills, onChanged }) {
             return (
               <motion.div
                 key={skill.id}
-                layout
-                initial={{ opacity: 0, scale: 0.96 }}
-                animate={{ opacity: 1, scale: 1 }}
-                exit={{ opacity: 0, scale: 0.9 }}
-                className="rounded-xl border border-divider/70 bg-white p-5 shadow-card"
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.95 }}
+                transition={{ duration: 0.16 }}
+                className="rounded-2xl bg-white p-5 shadow-[0_2px_12px_rgba(15,23,42,0.04)]"
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex items-center gap-3">

@@ -28,7 +28,7 @@ export default function SecurityTab({ admin }) {
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         {/* Session & 2FA Status */}
-        <div className="space-y-4 rounded-xl border border-divider/70 bg-white p-6 shadow-card">
+        <div className="space-y-4 rounded-2xl bg-white p-6 shadow-[0_2px_12px_rgba(15,23,42,0.04)]">
           <div className="flex items-center gap-2.5">
             <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-secondary/15 text-secondary">
               <FaShieldAlt />
@@ -63,13 +63,13 @@ export default function SecurityTab({ admin }) {
             </div>
           </div>
 
-          <div className="rounded-lg border border-divider/70 p-3.5 text-[12px] text-light">
-            To send real OTP emails to Gmail, set <code className="font-mono text-dark">SMTP_USER</code> and a 16-char Gmail App Password in <code className="font-mono text-dark">backend/.env</code> as <code className="font-mono text-dark">SMTP_PASS</code>. Until then, codes print safely in the backend terminal.
+          <div className="rounded-xl border border-slate-200/80 p-3.5 text-[12px] text-slate-500">
+            Emails are configured via <code className="font-mono text-dark">SMTP_USER</code> and <code className="font-mono text-dark">SMTP_PASS</code> in <code className="font-mono text-dark">backend/.env</code>. Contact form inquiries also notify your public email automatically.
           </div>
         </div>
 
         {/* Update Password */}
-        <div className="rounded-xl border border-divider/70 bg-white p-6 shadow-card">
+        <div className="rounded-2xl bg-white p-6 shadow-[0_2px_12px_rgba(15,23,42,0.04)]">
           <div className="mb-4 flex items-center gap-2.5">
             <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-tint text-dark">
               <FaKey />

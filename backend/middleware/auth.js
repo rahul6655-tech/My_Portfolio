@@ -114,8 +114,11 @@ async function requireAdminAuth(req, res, next) {
       return res.status(401).json({ error: 'Session timed out due to inactivity. Please sign in again.' });
     }
 
-    sessionDoc.lastActivityAt = new Date(now);
-    await sessionDoc.save();
+    // Throttle lastActivityAt writes to once per minute to avoid an Atlas round-trip on every click
+    if (now - sessionDoc.lastActivityAt.getTime() > 60 * 1000) {
+      sessionDoc.lastActivityAt = new Date(now);
+      await sessionDoc.save();
+    }
 
     req.adminUser = payload;
     req.adminSession = sessionDoc;

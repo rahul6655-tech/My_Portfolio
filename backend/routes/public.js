@@ -3,6 +3,7 @@ const path = require('node:path');
 const express = require('express');
 const rateLimit = require('express-rate-limit');
 const Profile = require('../models/Profile');
+const Admin = require('../models/Admin');
 const Skill = require('../models/Skill');
 const Project = require('../models/Project');
 const Experience = require('../models/Experience');
@@ -10,15 +11,16 @@ const Education = require('../models/Education');
 const Message = require('../models/Message');
 const { contactSchema, validateBody } = require('../middleware/validate');
 const { UPLOADS_DIR } = require('../middleware/upload');
+const { sendContactNotificationEmail } = require('../utils/mailer');
 
 const router = express.Router();
 
 const contactLimiter = rateLimit({
-  windowMs: 10 * 60 * 1000,
-  max: 15,
+  windowMs: 15 * 60 * 1000,
+  max: 5,
   standardHeaders: true,
   legacyHeaders: false,
-  message: { error: 'Too many messages sent recently. Please try again later.' },
+  message: { error: 'Too many messages sent recently. Please wait 15 minutes and try again.' },
 });
 
 router.get('/portfolio', async (_req, res, next) => {
@@ -83,7 +85,7 @@ router.get('/resume', async (_req, res, next) => {
       if (fs.existsSync(fullPath)) {
         const downloadName =
           profile.resumeOriginalName ||
-          `${(profile.name || 'Rahul-Patel').replace(/\s+/g, '-')}-Resume${path.extname(safeFileName)}`;
+          `${(profile.name || 'Portfolio').replace(/\s+/g, '-')}-Resume${path.extname(safeFileName)}`;
         return res.download(fullPath, downloadName);
       }
     }
@@ -96,7 +98,7 @@ router.get('/resume', async (_req, res, next) => {
       Education.find().sort({ order: 1 }),
     ]);
 
-    const name = profile?.name || 'Rahul Patel';
+    const name = profile?.name || 'Portfolio';
     const techSkills = skills.filter((s) => s.category !== 'Soft Skills');
     const softSkills = skills.filter((s) => s.category === 'Soft Skills');
 
@@ -152,11 +154,47 @@ router.get('/resume', async (_req, res, next) => {
   }
 });
 
-router.post('/contact', contactLimiter, validateBody(contactSchema), async (req, res, next) => {
+router.post('/contact', contactLimiter, (req, res, next) => {
+  // Silent anti-spam honeypot: bots that fill the hidden field get a fake 200 without DB write or email
+  if (req.body && typeof req.body.companyWebsite === 'string' && req.body.companyWebsite.trim() !== '') {
+    return res.status(200).json({
+      emailDelivered: false,
+      message: 'Message received! Thank you for reaching out.',
+    });
+  }
+  return next();
+}, validateBody(contactSchema), async (req, res, next) => {
   try {
     const saved = await Message.create(req.validated);
+
+    // Also notify the portfolio owner via email (without blocking/failing DB save if SMTP has a hiccup)
+    let emailDelivered = false;
+    try {
+      const [profile, admin] = await Promise.all([
+        Profile.findOne().sort({ createdAt: 1 }).lean(),
+        Admin.findOne().sort({ createdAt: 1 }).lean(),
+      ]);
+      const ownerEmail =
+        profile?.email?.trim() ||
+        admin?.email?.trim() ||
+        process.env.ADMIN_EMAIL?.trim() ||
+        process.env.SMTP_USER?.trim() ||
+        '';
+
+      if (ownerEmail) {
+        const result = await sendContactNotificationEmail(saved, ownerEmail, {
+          brandName: profile?.name ? `${profile.name} Portfolio` : 'Portfolio',
+          brandInitials: profile?.brandInitials || '',
+        });
+        emailDelivered = result.deliveredVia === 'email';
+      }
+    } catch (mailErr) {
+      console.error('[contact email notification failed]', mailErr.message);
+    }
+
     res.status(201).json({
       id: saved.id,
+      emailDelivered,
       message: 'Message received! Thank you for reaching out.',
     });
   } catch (err) {

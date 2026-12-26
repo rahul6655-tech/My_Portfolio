@@ -38,7 +38,7 @@ export default function AdminModal({ open, title, onClose, maxWidth = 'max-w-xl'
             exit={{ opacity: 0, scale: 0.95, y: 12 }}
             transition={{ type: 'spring', stiffness: 360, damping: 30 }}
             onClick={(e) => e.stopPropagation()}
-            className={`relative max-h-[90vh] w-full ${maxWidth} overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl sm:p-7`}
+            className={`relative max-h-[90dvh] w-full ${maxWidth} overflow-y-auto thin-scroll rounded-2xl bg-white p-5 shadow-2xl sm:p-7`}
           >
             <div className="mb-5 flex items-center justify-between border-b border-divider/70 pb-4">
               <h2 className="text-[20px] font-bold text-dark">{title}</h2>

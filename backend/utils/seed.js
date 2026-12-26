@@ -18,12 +18,42 @@ const INITIAL_PROFILE = {
   email: 'rahul27303@gmail.com',
   address: 'Chikhli Ghje Navsari, Gujarat – 396521',
   avatarUrl: '/images/rahul-photo.jpg',
+  logoUrl: '',
+  brandInitials: 'RP',
   resumeUrl: '/api/public/resume',
   copyrightText: 'Copyright ©2026 Rahul Patel. All rights reserved.',
+  availabilityEnabled: true,
+  availabilityText: 'Open to Opportunities',
+  typedRoles: [
+    'Web Developer',
+    'React.js Developer',
+    'MERN Stack Developer',
+    'Responsive UI Developer',
+    'API Integration Developer',
+  ],
+  heroChips: ['React.js', 'Tailwind CSS', 'Node & MongoDB'],
+  projectsPerPage: 3,
+  contactIntro:
+    'Looking for a Web Developer or want to collaborate on a React.js / MERN project? Reach out directly or send a message below.',
+  ctaEyebrow: '05 / Get In Touch',
+  ctaTitle: "Let's build something meaningful.",
+  ctaSubtitle: 'Open to internships, junior Web Developer roles, and exciting React.js / MERN projects.',
+  ctaButtonText: 'Say Hello',
+  showEmailInSocials: true,
   socials: {
     github: 'https://github.com',
     linkedin: 'https://linkedin.com',
     instagram: 'https://instagram.com',
+    twitter: '',
+    website: '',
+  },
+  sections: {
+    about: true,
+    projects: true,
+    experience: true,
+    education: true,
+    skills: true,
+    cta: true,
   },
 };
 
@@ -177,41 +207,6 @@ const INITIAL_PROJECTS = [
   },
 ];
 
-const INITIAL_POSTS = [
-  {
-    title: 'My React.js Internship Learnings at Infolabz',
-    date: '2026-07-28',
-    tags: 'React.js, Internship',
-    excerpt: 'Key takeaways from my 3-week React.js internship at INFOLABZ IT SERVICES PVT. LTD — reusable components, Hooks, REST API integration, and debugging workflows.',
-    content: 'During my 3-week React.js internship at INFOLABZ IT SERVICES PVT. LTD, I built responsive web interfaces using React.js, ES6+ JavaScript, HTML, CSS, and Bootstrap. Working with component-based architecture, useState/useEffect hooks, REST API integration, and Git/GitHub taught me how to write cleaner, maintainable frontend code.',
-    featured: true,
-  },
-  {
-    title: 'Building Dynamic Totals in Smart Billing System',
-    date: '2026-06-15',
-    tags: 'React.js, JavaScript',
-    excerpt: 'How I structured product rows, quantity updates, and instant subtotal/total calculations using clean React state and reusable components.',
-    content: 'Managing live billing calculations requires keeping a single source of truth for line items. By computing subtotals and totals directly from React state whenever quantities or prices change, the UI stays predictable, fast, and easy to extend across desktop and mobile screens.',
-    featured: true,
-  },
-  {
-    title: 'Structuring Express & MongoDB with express-generator',
-    date: '2026-05-04',
-    tags: 'Node.js, MongoDB',
-    excerpt: 'Organizing routes, Mongoose models, middleware, and nodemon cleanly so frontend and backend stay easy to understand and scale.',
-    content: 'Keeping frontend/ and backend/ in separate folders with classic express-generator layout (bin/www, app.js, routes/, models/, middleware/, config/) makes debugging, adding new API endpoints, and connecting MongoDB collections effortless.',
-    featured: false,
-  },
-  {
-    title: 'Form Validation Done Right with Formik & Yup',
-    date: '2026-04-12',
-    tags: 'Formik, Yup',
-    excerpt: 'Pairing declarative Yup schemas on both React forms and Express routes with crisp React Toastify feedback.',
-    content: 'Validating user inputs with Yup on both the frontend (via Formik) and backend middleware prevents bad data from entering MongoDB while giving users immediate, friendly feedback on every form field.',
-    featured: false,
-  },
-];
-
 async function seedDatabaseIfNeeded() {
   const adminEmail = (process.env.ADMIN_EMAIL || 'rahul27303@gmail.com').trim().toLowerCase();
   const adminCount = await Admin.countDocuments();
@@ -233,6 +228,43 @@ async function seedDatabaseIfNeeded() {
   if ((await Profile.countDocuments()) === 0) {
     await Profile.create(INITIAL_PROFILE);
     console.log('[seed] Seeded Rahul Patel profile.');
+  } else {
+    // Check raw MongoDB document (not Mongoose hydrated defaults) so missing fields persist cleanly
+    const rawProfile = await Profile.collection.findOne({}, { sort: { createdAt: 1 } });
+    if (rawProfile) {
+      const updates = {};
+      const backfillFields = [
+        'logoUrl',
+        'brandInitials',
+        'availabilityEnabled',
+        'availabilityText',
+        'typedRoles',
+        'heroChips',
+        'projectsPerPage',
+        'contactIntro',
+        'ctaEyebrow',
+        'ctaTitle',
+        'ctaSubtitle',
+        'ctaButtonText',
+        'showEmailInSocials',
+      ];
+      for (const field of backfillFields) {
+        if (rawProfile[field] === undefined || rawProfile[field] === null) {
+          updates[field] = INITIAL_PROFILE[field];
+        }
+      }
+      if (!rawProfile.sections) {
+        updates.sections = INITIAL_PROFILE.sections;
+      }
+      if (rawProfile.socials && (rawProfile.socials.twitter === undefined || rawProfile.socials.website === undefined)) {
+        updates['socials.twitter'] = rawProfile.socials.twitter || '';
+        updates['socials.website'] = rawProfile.socials.website || '';
+      }
+      if (Object.keys(updates).length > 0) {
+        await Profile.collection.updateOne({ _id: rawProfile._id }, { $set: updates });
+        console.log('[seed] Backfilled new dynamic profile settings:', Object.keys(updates).join(', '));
+      }
+    }
   }
 
   if ((await Experience.countDocuments()) === 0) {

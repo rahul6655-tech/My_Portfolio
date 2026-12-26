@@ -1,18 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { HiOutlineMenuAlt3, HiOutlineMoon, HiOutlineSun, HiOutlineX } from 'react-icons/hi';
 import { usePortfolio } from '../context/PortfolioContext.jsx';
 import { useTheme } from '../context/ThemeContext.jsx';
-
-// Blog intentionally removed. Zero Admin link anywhere on the public site.
-const NAV_ITEMS = [
-  { id: 'about', label: 'About', hash: 'about' },
-  { id: 'works', label: 'Works', to: '/works' },
-  { id: 'experience', label: 'Experience', hash: 'experience' },
-  { id: 'skills', label: 'Skills', hash: 'skills' },
-  { id: 'contact', label: 'Contact', to: '/contact' },
-];
+import BrandLogo from './BrandLogo.jsx';
 
 export default function Navbar() {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -22,7 +14,21 @@ export default function Navbar() {
   const navigate = useNavigate();
   const { profile } = usePortfolio();
   const { isDark, toggleTheme } = useTheme();
-  const firstName = (profile?.name || 'Rahul').split(' ')[0];
+
+  const sections = profile?.sections || {};
+  const navItems = useMemo(
+    () =>
+      [
+        sections.about !== false ? { id: 'about', label: 'About', hash: 'about' } : null,
+        sections.projects !== false ? { id: 'works', label: 'Works', to: '/works' } : null,
+        sections.experience !== false || sections.education !== false
+          ? { id: 'experience', label: 'Experience', hash: 'experience' }
+          : null,
+        sections.skills !== false ? { id: 'skills', label: 'Skills', hash: 'skills' } : null,
+        { id: 'contact', label: 'Contact', to: '/contact' },
+      ].filter(Boolean),
+    [sections.about, sections.projects, sections.experience, sections.education, sections.skills],
+  );
 
   useEffect(() => {
     const onScroll = () => {
@@ -76,39 +82,28 @@ export default function Navbar() {
 
   return (
     <header
-      className={`sticky top-0 z-40 transition-all duration-300 ${
+      className={`sticky top-0 z-40 transition-[background-color,border-color,box-shadow] duration-200 ${
         scrolled
-          ? 'border-b border-divider/70 bg-white/85 shadow-sm backdrop-blur-md dark:border-white/10 dark:bg-night/85'
-          : 'bg-white/95 backdrop-blur-sm dark:bg-night/95'
+          ? 'border-b border-divider/80 bg-white/[0.98] shadow-[0_2px_12px_rgba(33,36,61,0.06)] dark:border-white/10 dark:bg-night/[0.98]'
+          : 'bg-white dark:bg-night'
       }`}
     >
-      <div className="mx-auto flex h-[72px] max-w-[1152px] items-center justify-between px-5 sm:px-8 lg:px-14">
+      <div className="mx-auto flex h-[72px] max-w-[1152px] items-center justify-between gap-3 px-4 sm:px-8 lg:px-14">
         <Link
           to="/"
           onClick={() => {
             setMenuOpen(false);
             window.scrollTo({ top: 0, behavior: 'smooth' });
           }}
-          className="flex items-center gap-2 text-[20px] font-black tracking-tight text-dark transition hover:text-primary dark:text-white"
+          className="inline-flex min-w-0 items-center focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary focus-visible:ring-offset-2 rounded-lg"
           aria-label="Home"
         >
-          <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-dark text-[13px] font-black text-white shadow-sm dark:bg-primary">
-            {(profile?.name || 'RP')
-              .split(' ')
-              .map((w) => w[0])
-              .join('')
-              .slice(0, 2)
-              .toUpperCase()}
-          </span>
-          <span className="hidden sm:inline">
-            {firstName}
-            <span className="text-primary">.</span>
-          </span>
+          <BrandLogo profile={profile} size="md" />
         </Link>
 
         {/* Desktop Nav */}
         <nav className="hidden items-center gap-6 md:flex" aria-label="Primary">
-          {NAV_ITEMS.map((item) => {
+          {navItems.map((item) => {
             const active = isItemActive(item);
             return (
               <button
@@ -157,7 +152,7 @@ export default function Navbar() {
         </nav>
 
         {/* Mobile Controls */}
-        <div className="flex items-center gap-2 md:hidden">
+        <div className="flex shrink-0 items-center gap-2 md:hidden">
           <button
             type="button"
             onClick={toggleTheme}
@@ -171,13 +166,14 @@ export default function Navbar() {
             onClick={() => setMenuOpen((prev) => !prev)}
             className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-dark transition hover:bg-tint dark:text-white dark:hover:bg-surfaceAlt"
             aria-label={menuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+            aria-expanded={menuOpen}
           >
             {menuOpen ? <HiOutlineX className="h-7 w-7" /> : <HiOutlineMenuAlt3 className="h-7 w-7" />}
           </button>
         </div>
       </div>
 
-      {/* Animated Mobile Drawer */}
+      {/* Animated Mobile Drawer — scrollable on short landscape phones */}
       <AnimatePresence>
         {menuOpen && (
           <motion.nav
@@ -185,10 +181,10 @@ export default function Navbar() {
             animate={{ opacity: 1, height: 'auto' }}
             exit={{ opacity: 0, height: 0 }}
             transition={{ duration: 0.24, ease: 'easeOut' }}
-            className="overflow-hidden border-t border-divider/60 bg-white dark:border-white/10 dark:bg-surface md:hidden"
+            className="max-h-[calc(100dvh-72px)] overflow-y-auto border-t border-divider/60 bg-white dark:border-white/10 dark:bg-surface md:hidden"
             aria-label="Mobile"
           >
-            <div className="flex flex-col space-y-1 px-6 py-4">
+            <div className="flex flex-col space-y-1 px-5 py-4">
               <button
                 type="button"
                 onClick={() => {
@@ -196,7 +192,7 @@ export default function Navbar() {
                   navigate('/');
                   window.scrollTo({ top: 0, behavior: 'smooth' });
                 }}
-                className={`rounded-lg px-3 py-2.5 text-left text-[17px] font-medium transition ${
+                className={`rounded-lg px-3 py-2.5 text-left text-[16px] font-medium transition ${
                   location.pathname === '/' && !activeSection
                     ? 'bg-tint text-primary dark:bg-white/10'
                     : 'text-dark hover:bg-tint/60 dark:text-slate-100 dark:hover:bg-white/5'
@@ -204,12 +200,12 @@ export default function Navbar() {
               >
                 Home
               </button>
-              {NAV_ITEMS.map((item) => (
+              {navItems.map((item) => (
                 <button
                   key={item.id}
                   type="button"
                   onClick={() => handleNavClick(item)}
-                  className={`rounded-lg px-3 py-2.5 text-left text-[17px] font-medium transition ${
+                  className={`rounded-lg px-3 py-2.5 text-left text-[16px] font-medium transition ${
                     isItemActive(item)
                       ? 'bg-tint text-primary dark:bg-white/10'
                       : 'text-dark hover:bg-tint/60 dark:text-slate-100 dark:hover:bg-white/5'

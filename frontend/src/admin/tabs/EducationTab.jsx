@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Formik, Form, Field, ErrorMessage } from 'formik';
 import * as Yup from 'yup';
 import { AnimatePresence, motion } from 'framer-motion';
@@ -14,9 +14,27 @@ const educationSchema = Yup.object({
   order: Yup.number().integer().min(1, 'Min order is 1').max(999).required('Order is required'),
 });
 
-export default function EducationTab({ education, onChanged }) {
+export default function EducationTab({ education, onChanged, searchQuery = '', openAddCount = 0 }) {
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState(null);
+
+  useEffect(() => {
+    if (openAddCount > 0) {
+      setEditing(null);
+      setModalOpen(true);
+    }
+  }, [openAddCount]);
+
+  const visibleEducation = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return education;
+    return education.filter(
+      (edu) =>
+        edu.degree?.toLowerCase().includes(q) ||
+        edu.institution?.toLowerCase().includes(q) ||
+        edu.yearOrStatus?.toLowerCase().includes(q),
+    );
+  }, [education, searchQuery]);
 
   const handleMove = async (edu, delta) => {
     const targetOrder = edu.order + delta;
@@ -66,14 +84,14 @@ export default function EducationTab({ education, onChanged }) {
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <AnimatePresence>
-          {education.map((edu) => (
+          {visibleEducation.map((edu) => (
             <motion.div
               key={edu.id}
-              layout
-              initial={{ opacity: 0, scale: 0.96 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.9 }}
-              className="rounded-xl border border-divider/70 bg-white p-5 shadow-card"
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95 }}
+              transition={{ duration: 0.16 }}
+              className="rounded-2xl bg-white p-5 shadow-[0_2px_12px_rgba(15,23,42,0.04)]"
             >
               <div className="flex items-start gap-3">
                 <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary text-white">

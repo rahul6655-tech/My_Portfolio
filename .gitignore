@@ -3,4 +3,5 @@ node_modules/
 .env.local
 build/
 dist/
+backend/uploads/
 .DS_Store

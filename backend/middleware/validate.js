@@ -28,8 +28,8 @@ const safeMediaUrl = Yup.string()
   .test('safe-media', 'Use an uploaded file (/uploads/...), local image (/images/...), or http(s) URL', isSafeMediaPath);
 
 const loginSchema = Yup.object({
-  email: Yup.string().trim().email('Enter a valid email address').required('Email is required'),
-  password: Yup.string().min(6, 'Password must be at least 6 characters').required('Password is required'),
+  email: Yup.string().strict(false).typeError('Enter a valid email address').trim().email('Enter a valid email address').required('Email is required'),
+  password: Yup.string().typeError('Password must be text').min(6, 'Password must be at least 6 characters').required('Password is required'),
 });
 
 const verify2faSchema = Yup.object({
@@ -112,13 +112,56 @@ const profileSchema = Yup.object({
     .default(''),
   address: Yup.string().trim().max(200).default(''),
   avatarUrl: safeMediaUrl.default(''),
+  logoUrl: safeMediaUrl.default(''),
+  brandInitials: Yup.string().trim().max(4).default(''),
   resumeUrl: Yup.string().trim().max(500).default('/api/public/resume'),
-  copyrightText: Yup.string().trim().max(140).default('Copyright ©2026 Rahul Patel. All rights reserved.'),
+  copyrightText: Yup.string().trim().max(140).default(''),
+
+  availabilityEnabled: Yup.boolean().default(true),
+  availabilityText: Yup.string().trim().max(60).default('Open to Opportunities'),
+  typedRoles: Yup.array()
+    .of(Yup.string().trim().max(60))
+    .max(10)
+    .transform((arr) => (Array.isArray(arr) ? arr.map((s) => String(s || '').trim()).filter(Boolean) : []))
+    .default([]),
+  heroChips: Yup.array()
+    .of(Yup.string().trim().max(28))
+    .max(3)
+    .transform((arr) => (Array.isArray(arr) ? arr.map((s) => String(s || '').trim()).filter(Boolean) : []))
+    .default([]),
+
+  projectsPerPage: Yup.number().integer().min(1).max(24).default(3),
+
+  contactIntro: Yup.string().trim().max(320).default(''),
+  ctaEyebrow: Yup.string().trim().max(50).default(''),
+  ctaTitle: Yup.string().trim().max(120).default(''),
+  ctaSubtitle: Yup.string().trim().max(260).default(''),
+  ctaButtonText: Yup.string().trim().max(40).default(''),
+
+  showEmailInSocials: Yup.boolean().default(true),
   socials: Yup.object({
     github: safeOptionalUrl,
     linkedin: safeOptionalUrl,
     instagram: safeOptionalUrl,
+    twitter: safeOptionalUrl,
+    website: safeOptionalUrl,
   }).default({}),
+
+  sections: Yup.object({
+    about: Yup.boolean().default(true),
+    projects: Yup.boolean().default(true),
+    experience: Yup.boolean().default(true),
+    education: Yup.boolean().default(true),
+    skills: Yup.boolean().default(true),
+    cta: Yup.boolean().default(true),
+  }).default({
+    about: true,
+    projects: true,
+    experience: true,
+    education: true,
+    skills: true,
+    cta: true,
+  }),
 });
 
 const contactSchema = Yup.object({
@@ -149,7 +192,11 @@ function validateBody(schema) {
           if (item.path && !details[item.path]) details[item.path] = item.message;
         }
       }
-      return res.status(400).json({ error: err.message || 'Validation failed', details });
+      const msg = String(err.message || '');
+      const cleanMessage = msg.includes('trim is not a function')
+        ? 'Invalid input type provided.'
+        : msg || 'Validation failed';
+      return res.status(400).json({ error: cleanMessage, details });
     }
   };
 }

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Formik, Form, Field, ErrorMessage, FieldArray } from 'formik';
 import * as Yup from 'yup';
 import { AnimatePresence, motion } from 'framer-motion';
@@ -15,9 +15,27 @@ const experienceSchema = Yup.object({
   order: Yup.number().integer().min(1, 'Min order is 1').max(999).required('Order is required'),
 });
 
-export default function ExperienceTab({ experiences, onChanged }) {
+export default function ExperienceTab({ experiences, onChanged, searchQuery = '', openAddCount = 0 }) {
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState(null);
+
+  useEffect(() => {
+    if (openAddCount > 0) {
+      setEditing(null);
+      setModalOpen(true);
+    }
+  }, [openAddCount]);
+
+  const visibleExperiences = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return experiences;
+    return experiences.filter(
+      (exp) =>
+        exp.role?.toLowerCase().includes(q) ||
+        exp.company?.toLowerCase().includes(q) ||
+        exp.period?.toLowerCase().includes(q),
+    );
+  }, [experiences, searchQuery]);
 
   const handleMove = async (exp, delta) => {
     const targetOrder = exp.order + delta;
@@ -69,14 +87,14 @@ export default function ExperienceTab({ experiences, onChanged }) {
 
       <div className="space-y-4">
         <AnimatePresence>
-          {experiences.map((exp) => (
+          {visibleExperiences.map((exp) => (
             <motion.div
               key={exp.id}
-              layout
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, x: -16 }}
-              className="rounded-xl border border-divider/70 bg-white p-5 shadow-card"
+              exit={{ opacity: 0, x: -12 }}
+              transition={{ duration: 0.18 }}
+              className="rounded-2xl bg-white p-5 shadow-[0_2px_12px_rgba(15,23,42,0.04)]"
             >
               <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                 <div className="flex items-start gap-3">

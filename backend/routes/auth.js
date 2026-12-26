@@ -2,6 +2,7 @@ const express = require('express');
 const bcrypt = require('bcryptjs');
 const rateLimit = require('express-rate-limit');
 const Admin = require('../models/Admin');
+const Profile = require('../models/Profile');
 const {
   generateEmailOtp,
   hashOtp,
@@ -38,7 +39,7 @@ const authLimiter = rateLimit({
   message: { error: 'Too many authentication attempts. Please wait a few minutes and try again.' },
 });
 
-async function issueAndSendEmailOtp(admin) {
+async function issueAndSendEmailOtp(admin, req) {
   const otp = generateEmailOtp();
   admin.emailOtpHash = hashOtp(otp);
   admin.emailOtpExpiresAt = new Date(Date.now() + OTP_TTL_MS);
@@ -46,7 +47,14 @@ async function issueAndSendEmailOtp(admin) {
   admin.emailOtpSentAt = new Date();
   await admin.save();
 
-  const delivery = await sendOtpEmail(admin.email, otp);
+  const profile = await Profile.findOne().sort({ createdAt: 1 }).lean();
+  const delivery = await sendOtpEmail(admin.email, otp, {
+    brandName: profile?.name ? `${profile.name} Admin` : 'Portfolio Admin',
+    recipientName: profile?.name || 'Admin',
+    brandInitials: profile?.brandInitials || '',
+    userAgent: req?.headers?.['user-agent'] || '',
+    ip: req?.headers?.['x-forwarded-for']?.split(',')[0]?.trim() || req?.ip || '',
+  });
   return {
     maskedEmail: maskEmail(admin.email),
     deliveredVia: delivery.deliveredVia,
@@ -66,7 +74,7 @@ router.post('/login', authLimiter, validateBody(loginSchema), async (req, res, n
 
     clearLegacyAdminCookie(res);
 
-    const otpMeta = await issueAndSendEmailOtp(admin);
+    const otpMeta = await issueAndSendEmailOtp(admin, req);
     const tempToken = signPending2faToken(admin.email);
 
     return res.json({
@@ -95,7 +103,7 @@ router.post('/resend-otp', authLimiter, validateBody(resendOtpSchema), requirePe
       }
     }
 
-    const otpMeta = await issueAndSendEmailOtp(admin);
+    const otpMeta = await issueAndSendEmailOtp(admin, req);
     return res.json({
       message: otpMeta.deliveredVia === 'email'
         ? `A new 6-digit code was sent to ${otpMeta.maskedEmail}.`

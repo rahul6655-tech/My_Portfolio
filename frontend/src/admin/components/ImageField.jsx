@@ -11,7 +11,7 @@ export default function ImageField({
   value,
   onChange,
   error,
-  placeholder = '/images/dashboard.jpg',
+  placeholder = 'Upload an image or paste https:// URL',
   allowRemove = true,
   helperText = '',
   shape = 'rect',

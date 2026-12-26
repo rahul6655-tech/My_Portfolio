@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Formik, Form, Field, ErrorMessage, FieldArray } from 'formik';
 import * as Yup from 'yup';
 import { AnimatePresence, motion } from 'framer-motion';
@@ -22,9 +22,28 @@ const projectValidationSchema = Yup.object({
   repoUrl: Yup.string().trim().url('Enter a valid URL (https://...)').nullable().transform((v) => v || ''),
 });
 
-export default function ProjectsTab({ projects, onChanged }) {
+export default function ProjectsTab({ projects, onChanged, searchQuery = '', openAddCount = 0 }) {
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState(null);
+
+  useEffect(() => {
+    if (openAddCount > 0) {
+      setEditing(null);
+      setModalOpen(true);
+    }
+  }, [openAddCount]);
+
+  const visibleProjects = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return projects;
+    return projects.filter(
+      (p) =>
+        p.title?.toLowerCase().includes(q) ||
+        p.category?.toLowerCase().includes(q) ||
+        p.techStack?.toLowerCase().includes(q) ||
+        p.year?.includes(q),
+    );
+  }, [projects, searchQuery]);
 
   const openAdd = () => {
     setEditing(null);
@@ -87,14 +106,14 @@ export default function ProjectsTab({ projects, onChanged }) {
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <AnimatePresence>
-          {projects.map((project) => (
+          {visibleProjects.map((project) => (
             <motion.div
               key={project.id}
-              layout
-              initial={{ opacity: 0, y: 12 }}
+              initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.94 }}
-              className="flex flex-col overflow-hidden rounded-xl border border-divider/70 bg-white shadow-card sm:flex-row"
+              exit={{ opacity: 0, scale: 0.96 }}
+              transition={{ duration: 0.18 }}
+              className="flex flex-col overflow-hidden rounded-2xl bg-white shadow-[0_2px_12px_rgba(15,23,42,0.04)] transition-shadow hover:shadow-md sm:flex-row"
             >
               <div className="h-44 w-full shrink-0 bg-tint sm:h-auto sm:w-44">
                 <img src={project.thumbnailUrl} alt={project.title} className="h-full w-full object-cover" />
@@ -157,6 +176,12 @@ export default function ProjectsTab({ projects, onChanged }) {
         </AnimatePresence>
       </div>
 
+      {visibleProjects.length === 0 && (
+        <div className="rounded-2xl bg-white p-10 text-center text-[14px] text-slate-400 shadow-[0_2px_12px_rgba(15,23,42,0.04)]">
+          No projects match your search.
+        </div>
+      )}
+
       <AdminModal
         open={modalOpen}
         title={editing ? 'Edit Project' : 'Add New Project'}
@@ -192,7 +217,7 @@ export default function ProjectsTab({ projects, onChanged }) {
                   techStack: '',
                   summary: '',
                   highlights: [],
-                  thumbnailUrl: '/images/smart-billing.jpg',
+                  thumbnailUrl: '',
                   featured: true,
                   order: projects.length + 1,
                   liveUrl: '',
@@ -368,7 +393,7 @@ export default function ProjectsTab({ projects, onChanged }) {
                           />
                           <Field
                             name={`contentBlocks.${idx}.imageUrl`}
-                            placeholder="Optional image URL (/images/car-illustration.jpg)"
+                            placeholder="Optional image URL (/uploads/... or https://...)"
                             className="input-field py-2 text-[13px]"
                           />
                         </div>

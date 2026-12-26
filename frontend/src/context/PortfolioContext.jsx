@@ -8,7 +8,6 @@ export function PortfolioProvider({ children }) {
     profile: null,
     skills: [],
     projects: [],
-    posts: [],
     experiences: [],
     education: [],
   });
@@ -23,7 +22,6 @@ export function PortfolioProvider({ children }) {
         profile: next.profile || null,
         skills: next.skills || [],
         projects: next.projects || [],
-        posts: next.posts || [],
         experiences: next.experiences || [],
         education: next.education || [],
       });
@@ -37,6 +35,23 @@ export function PortfolioProvider({ children }) {
   useEffect(() => {
     refreshPortfolio();
   }, [refreshPortfolio]);
+
+  // Keep browser document title & favicon synced with Admin profile settings
+  useEffect(() => {
+    const profile = data.profile;
+    if (!profile) return;
+    if (profile.name) {
+      document.title = profile.role
+        ? `${profile.name} — ${profile.role} Portfolio`
+        : `${profile.name} — Portfolio`;
+    }
+    if (profile.logoUrl) {
+      let link = document.querySelector('link[rel="icon"]');
+      if (link) {
+        link.href = profile.logoUrl;
+      }
+    }
+  }, [data.profile]);
 
   return (
     <PortfolioContext.Provider value={{ ...data, loading, error, refreshPortfolio }}>

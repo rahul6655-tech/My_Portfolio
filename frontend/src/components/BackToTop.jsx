@@ -25,7 +25,7 @@ export default function BackToTop() {
           whileHover={{ scale: 1.1, y: -3 }}
           whileTap={{ scale: 0.92 }}
           aria-label="Back to top"
-          className="fixed bottom-6 right-6 z-40 flex h-12 w-12 items-center justify-center rounded-full bg-primary text-white shadow-glow transition-colors hover:bg-[#f15353]"
+          className="fixed bottom-4 right-4 z-40 flex h-10 w-10 items-center justify-center rounded-full bg-primary text-white shadow-glow transition-colors hover:bg-[#f15353] sm:bottom-5 sm:right-5 sm:h-11 sm:w-11"
         >
           <FaArrowUp className="h-4 w-4" />
         </motion.button>

@@ -11,7 +11,13 @@ const Experience = require('../models/Experience');
 const Education = require('../models/Education');
 const Message = require('../models/Message');
 const { destroyOtherAdminSessions, requireAdminAuth } = require('../middleware/auth');
-const { uploadImage, uploadResume, UPLOADS_DIR } = require('../middleware/upload');
+const {
+  uploadImage,
+  uploadResume,
+  verifyImageContent,
+  verifyResumeContent,
+  UPLOADS_DIR,
+} = require('../middleware/upload');
 const {
   educationSchema,
   experienceSchema,
@@ -100,12 +106,12 @@ router.get('/overview', async (req, res, next) => {
   }
 });
 
-router.post('/upload', uploadImage.single('image'), (req, res) => {
+router.post('/upload', uploadImage.single('image'), verifyImageContent, (req, res) => {
   if (!req.file) return res.status(400).json({ error: 'Please select an image file.' });
   return res.status(201).json({ url: `/uploads/${req.file.filename}` });
 });
 
-router.post('/upload-resume', uploadResume.single('resume'), async (req, res, next) => {
+router.post('/upload-resume', uploadResume.single('resume'), verifyResumeContent, async (req, res, next) => {
   try {
     if (!req.file) return res.status(400).json({ error: 'Please select a PDF, DOC, or DOCX resume file.' });
 
@@ -323,10 +329,14 @@ router.put('/profile', validateBody(profileSchema), async (req, res, next) => {
       profile = await Profile.create(req.validated);
     } else {
       const oldAvatar = profile.avatarUrl;
+      const oldLogo = profile.logoUrl;
       Object.assign(profile, req.validated);
       await profile.save();
       if (oldAvatar && oldAvatar !== profile.avatarUrl) {
         await safeDeleteUpload(oldAvatar);
+      }
+      if (oldLogo && oldLogo !== profile.logoUrl) {
+        await safeDeleteUpload(oldLogo);
       }
     }
     res.json(profile);

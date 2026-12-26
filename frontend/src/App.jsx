@@ -1,6 +1,6 @@
 import { lazy, Suspense } from 'react';
-import { AnimatePresence } from 'framer-motion';
-import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { AnimatePresence, MotionConfig } from 'framer-motion';
+import { Route, Routes, useLocation } from 'react-router-dom';
 import { ToastContainer } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 import { PortfolioProvider } from './context/PortfolioContext.jsx';
@@ -10,6 +10,7 @@ import Navbar from './components/Navbar.jsx';
 import Footer from './components/Footer.jsx';
 import ScrollProgress from './components/ScrollProgress.jsx';
 import BackToTop from './components/BackToTop.jsx';
+import BrandLogo from './components/BrandLogo.jsx';
 import HomePage from './pages/HomePage.jsx';
 
 // Lazy-load secondary routes & keep private Admin bundle out of public initial load
@@ -21,7 +22,7 @@ const AdminPage = lazy(() => import('./admin/AdminPage.jsx'));
 
 function RouteFallback() {
   return (
-    <div className="flex min-h-[60vh] items-center justify-center">
+    <div className="flex min-h-[60vh] flex-col items-center justify-center gap-3">
       <div className="h-9 w-9 animate-spin rounded-full border-4 border-tint border-t-primary" />
     </div>
   );
@@ -29,7 +30,7 @@ function RouteFallback() {
 
 function PublicLayout({ children }) {
   return (
-    <div id="top" className="flex min-h-screen flex-col bg-white transition-colors duration-300 dark:bg-night">
+    <div id="top" className="flex min-h-[100dvh] flex-col bg-white transition-colors duration-200 dark:bg-night">
       <ScrollProgress />
       <Navbar />
       <main className="flex-1">{children}</main>
@@ -49,8 +50,9 @@ function AppRoutes() {
       {isAdminRoute ? (
         <Suspense
           fallback={
-            <div className="flex min-h-screen items-center justify-center bg-dark">
-              <div className="h-10 w-10 animate-spin rounded-full border-4 border-white/20 border-t-primary" />
+            <div className="flex min-h-[100dvh] flex-col items-center justify-center gap-4 bg-[#F4F6F9]">
+              <BrandLogo size="lg" tone="dark" />
+              <div className="h-8 w-8 animate-spin rounded-full border-[3px] border-slate-200 border-t-[#008CA8]" />
             </div>
           }
         >
@@ -67,7 +69,6 @@ function AppRoutes() {
                 <Route path="/works" element={<WorksPage />} />
                 <Route path="/works/:id" element={<WorkDetailPage />} />
                 <Route path="/contact" element={<ContactPage />} />
-                <Route path="/blog" element={<Navigate to="/" replace />} />
                 <Route path="*" element={<NotFoundPage />} />
               </Routes>
             </Suspense>
@@ -90,12 +91,14 @@ function AppRoutes() {
 
 export default function App() {
   return (
-    <ErrorBoundary>
-      <ThemeProvider>
-        <PortfolioProvider>
-          <AppRoutes />
-        </PortfolioProvider>
-      </ThemeProvider>
-    </ErrorBoundary>
+    <MotionConfig reducedMotion="user">
+      <ErrorBoundary>
+        <ThemeProvider>
+          <PortfolioProvider>
+            <AppRoutes />
+          </PortfolioProvider>
+        </ThemeProvider>
+      </ErrorBoundary>
+    </MotionConfig>
   );
 }
