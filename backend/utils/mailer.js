@@ -33,8 +33,28 @@ function escapeHtml(value) {
     .replace(/'/g, '&#39;');
 }
 
+function isEmailConfigured() {
+  return Boolean(
+    process.env.RESEND_API_KEY ||
+      process.env.BREVO_API_KEY ||
+      (process.env.SMTP_USER && process.env.SMTP_PASS),
+  );
+}
+
 function isSmtpConfigured() {
-  return Boolean(process.env.SMTP_USER && process.env.SMTP_PASS);
+  return isEmailConfigured();
+}
+
+function parseSender(rawFrom, fallbackEmail, fallbackName) {
+  const s = String(rawFrom || '').trim();
+  const angleMatch = s.match(/^"?([^"<]+)"?\s*<([^>]+)>$/);
+  if (angleMatch) {
+    return { name: angleMatch[1].trim(), email: angleMatch[2].trim() };
+  }
+  if (s.includes('@')) {
+    return { name: fallbackName || 'Portfolio', email: s };
+  }
+  return { name: fallbackName || 'Portfolio', email: fallbackEmail || '' };
 }
 
 function createTransporter() {
@@ -46,11 +66,91 @@ function createTransporter() {
     host,
     port,
     secure,
+    connectionTimeout: 10000,
+    greetingTimeout: 10000,
+    socketTimeout: 15000,
     auth: {
       user: process.env.SMTP_USER,
       pass: process.env.SMTP_PASS,
     },
   });
+}
+
+async function deliverEmail({ from, to, replyTo, replyToEmail, replyToName, subject, text, html, brandName }) {
+  // 1) Resend HTTPS API (port 443 — works on Render Free tier where SMTP ports are blocked)
+  if (process.env.RESEND_API_KEY) {
+    const resendFrom =
+      process.env.RESEND_FROM ||
+      process.env.EMAIL_FROM ||
+      `${brandName || 'Portfolio'} <onboarding@resend.dev>`;
+    const payload = {
+      from: resendFrom,
+      to: [to],
+      subject,
+      html,
+      text,
+    };
+    if (replyToEmail) payload.reply_to = replyToEmail;
+
+    const res = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(12000),
+    });
+
+    if (!res.ok) {
+      const errBody = await res.text().catch(() => '');
+      throw new Error(`Resend email failed (${res.status}): ${errBody.slice(0, 180)}`);
+    }
+    return { deliveredVia: 'email' };
+  }
+
+  // 2) Brevo HTTPS API (port 443 — free 300/day, verify any Gmail sender without a domain)
+  if (process.env.BREVO_API_KEY) {
+    const sender = parseSender(
+      process.env.BREVO_FROM || process.env.EMAIL_FROM || process.env.SMTP_FROM,
+      process.env.SMTP_USER || process.env.ADMIN_EMAIL,
+      brandName || 'Portfolio',
+    );
+    const payload = {
+      sender,
+      to: [{ email: to }],
+      subject,
+      htmlContent: html,
+      textContent: text,
+    };
+    if (replyToEmail) {
+      payload.replyTo = replyToName ? { email: replyToEmail, name: replyToName } : { email: replyToEmail };
+    }
+
+    const res = await fetch('https://api.brevo.com/v3/smtp/email', {
+      method: 'POST',
+      headers: {
+        'api-key': process.env.BREVO_API_KEY,
+        'Content-Type': 'application/json',
+        accept: 'application/json',
+      },
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(12000),
+    });
+
+    if (!res.ok) {
+      const errBody = await res.text().catch(() => '');
+      throw new Error(`Brevo email failed (${res.status}): ${errBody.slice(0, 180)}`);
+    }
+    return { deliveredVia: 'email' };
+  }
+
+  // 3) Standard SMTP (local dev or hosts that allow outbound SMTP ports 465/587)
+  const transporter = createTransporter();
+  const mailOptions = { from, to, subject, text, html };
+  if (replyTo) mailOptions.replyTo = replyTo;
+  await transporter.sendMail(mailOptions);
+  return { deliveredVia: 'email' };
 }
 
 function summarizeUserAgent(ua) {
@@ -172,13 +272,13 @@ async function sendOtpEmail(toEmail, otp, meta = {}) {
   const requestedAt = formatEmailTimestamp(new Date());
   const ipLabel = meta.ip ? String(meta.ip).replace(/^::ffff:/, '') : 'Direct connection';
 
-  if (!isSmtpConfigured()) {
+  if (!isEmailConfigured()) {
     console.log('\n=================================================');
     console.log(`[2FA EMAIL OTP - DEV CONSOLE] To: ${toEmail}`);
     console.log(`Your 6-digit login code is:  ${otp}`);
     console.log(`Requested: ${requestedAt} | Device: ${deviceLabel}`);
-    console.log('Valid for 5 minutes. (Set SMTP_USER & SMTP_PASS in');
-    console.log('backend/.env to send real emails to your inbox!)');
+    console.log('Valid for 5 minutes. (Set RESEND_API_KEY, BREVO_API_KEY,');
+    console.log('or SMTP_USER & SMTP_PASS in backend/.env to send emails!)');
     console.log('=================================================\n');
     return { deliveredVia: 'console' };
   }
@@ -272,16 +372,14 @@ async function sendOtpEmail(toEmail, otp, meta = {}) {
     'If you did not request this login, ignore this email and update your admin password right away.',
   ].join('\n');
 
-  const transporter = createTransporter();
-  await transporter.sendMail({
-    from: process.env.SMTP_FROM || `"${brandName}" <${process.env.SMTP_USER}>`,
+  return deliverEmail({
+    from: process.env.SMTP_FROM || `"${brandName}" <${process.env.SMTP_USER || toEmail}>`,
     to: toEmail,
     subject: `${otp} — Your ${brandName} verification code`,
     text,
     html,
+    brandName,
   });
-
-  return { deliveredVia: 'email' };
 }
 
 async function sendContactNotificationEmail(messageDoc, ownerEmail, meta = {}) {
@@ -293,7 +391,7 @@ async function sendContactNotificationEmail(messageDoc, ownerEmail, meta = {}) {
   const clientOrigin = process.env.CLIENT_ORIGIN || '';
   const adminInboxUrl = clientOrigin ? `${clientOrigin.replace(/\/$/, '')}/admin` : '';
 
-  if (!isSmtpConfigured()) {
+  if (!isEmailConfigured()) {
     console.log('\n=================================================');
     console.log(`[CONTACT EMAIL - DEV CONSOLE] To: ${ownerEmail}`);
     console.log(`From: ${messageDoc.name} <${messageDoc.email}>`);
@@ -374,17 +472,18 @@ async function sendContactNotificationEmail(messageDoc, ownerEmail, meta = {}) {
     'Reply directly to this email to respond.',
   ].join('\n');
 
-  const transporter = createTransporter();
-  await transporter.sendMail({
-    from: process.env.SMTP_FROM || `"${brandName}" <${process.env.SMTP_USER}>`,
+  const safeReplyName = String(messageDoc.name).replace(/["<>\r\n]/g, '').trim();
+  return deliverEmail({
+    from: process.env.SMTP_FROM || `"${brandName}" <${process.env.SMTP_USER || ownerEmail}>`,
     to: ownerEmail,
-    replyTo: `"${String(messageDoc.name).replace(/["<>\r\n]/g, '').trim()}" <${messageDoc.email}>`,
+    replyTo: `"${safeReplyName}" <${messageDoc.email}>`,
+    replyToEmail: messageDoc.email,
+    replyToName: safeReplyName,
     subject: `[Portfolio Inquiry] ${messageDoc.subject}`,
     text,
     html,
+    brandName,
   });
-
-  return { deliveredVia: 'email' };
 }
 
 module.exports = {
@@ -392,6 +491,7 @@ module.exports = {
   hashOtp,
   verifyOtpHash,
   maskEmail,
+  isEmailConfigured,
   isSmtpConfigured,
   sendOtpEmail,
   sendContactNotificationEmail,
