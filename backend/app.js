@@ -12,7 +12,13 @@ const adminRouter = require('./routes/admin');
 
 const app = express();
 
-const clientOrigin = process.env.CLIENT_ORIGIN || 'http://localhost:3000';
+// Strip trailing slashes and support comma-separated origins (prevents CORS mismatch from "https://site.com/")
+const rawOrigins = process.env.CLIENT_ORIGIN || 'http://localhost:3000';
+const allowedOrigins = rawOrigins
+  .split(',')
+  .map((o) => o.trim().replace(/\/+$/, ''))
+  .filter(Boolean);
+const corsOrigin = allowedOrigins.length === 1 ? allowedOrigins[0] : allowedOrigins;
 const isProd = process.env.NODE_ENV === 'production';
 
 // Recursively strips MongoDB operator keys ($ne, $gt, dotted paths, __proto__) from user input
@@ -35,7 +41,7 @@ function sanitizeInput(value) {
 
 app.disable('x-powered-by');
 app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
-app.use(cors({ origin: clientOrigin, credentials: true }));
+app.use(cors({ origin: corsOrigin, credentials: true }));
 app.use(logger(isProd ? 'combined' : 'dev'));
 app.use(express.json({ limit: '1mb' }));
 app.use(express.urlencoded({ extended: false, limit: '1mb' }));
