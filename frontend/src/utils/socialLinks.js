@@ -1,5 +1,4 @@
-import { FaEnvelope, FaGithub, FaGlobe, FaInstagram, FaLinkedin } from 'react-icons/fa';
-import { FaXTwitter } from 'react-icons/fa6';
+import { FaEnvelope, FaGithub, FaGlobe, FaInstagram, FaLinkedin, FaTwitter } from 'react-icons/fa';
 
 /**
  * Single source of truth for social links rendered in BOTH the Hero section and the Footer.
@@ -22,7 +21,7 @@ export function getSocialLinks(profile) {
       ? { key: 'instagram', label: 'Instagram', href: socials.instagram.trim(), Icon: FaInstagram, external: true }
       : null,
     socials.twitter?.trim()
-      ? { key: 'twitter', label: 'X / Twitter', href: socials.twitter.trim(), Icon: FaXTwitter, external: true }
+      ? { key: 'twitter', label: 'X / Twitter', href: socials.twitter.trim(), Icon: FaTwitter, external: true }
       : null,
     socials.website?.trim()
       ? { key: 'website', label: 'Website', href: socials.website.trim(), Icon: FaGlobe, external: true }

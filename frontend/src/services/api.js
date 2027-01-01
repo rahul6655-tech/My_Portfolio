@@ -1,6 +1,8 @@
 const API_BASE_URL = import.meta.env.VITE_API_URL || '';
+const DEFAULT_TIMEOUT_MS = 12000;
+const UPLOAD_TIMEOUT_MS = 30000;
 
-export const ADMIN_TOKEN_KEY = 'pf_admin_token';
+const ADMIN_TOKEN_KEY = 'pf_admin_token';
 
 export function getAdminToken() {
   try {
@@ -26,7 +28,14 @@ export function clearAdminToken() {
   } catch {}
 }
 
-export class ApiError extends Error {
+export function generateIdempotencyKey(prefix = 'req') {
+  try {
+    if (crypto.randomUUID) return `${prefix}-${crypto.randomUUID()}`;
+  } catch {}
+  return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
+}
+
+class ApiError extends Error {
   constructor(message, status, details = null) {
     super(message);
     this.status = status;
@@ -35,15 +44,18 @@ export class ApiError extends Error {
 }
 
 async function request(url, options = {}) {
-  const isFormData = options.body instanceof FormData;
+  const { timeoutMs, idempotencyKey, ...fetchOptions } = options;
+  const isFormData = fetchOptions.body instanceof FormData;
 
   const headers = isFormData
-    ? { ...(options.headers || {}) }
-    : { 'Content-Type': 'application/json', ...(options.headers || {}) };
+    ? { ...(fetchOptions.headers || {}) }
+    : { 'Content-Type': 'application/json', ...(fetchOptions.headers || {}) };
 
-  // Attach admin authentication token
+  if (idempotencyKey) {
+    headers['Idempotency-Key'] = idempotencyKey;
+  }
+
   const token = getAdminToken();
-
   if (
     token &&
     (url.startsWith('/api/admin') ||
@@ -53,25 +65,32 @@ async function request(url, options = {}) {
     headers.Authorization = `Bearer ${token}`;
   }
 
-  let res;
+  const effectiveTimeout = timeoutMs || (isFormData ? UPLOAD_TIMEOUT_MS : DEFAULT_TIMEOUT_MS);
+  const controller = new AbortController();
+  const timeoutId = window.setTimeout(() => controller.abort(), effectiveTimeout);
 
+  let res;
   try {
     res = await fetch(`${API_BASE_URL}${url}`, {
       credentials: 'include',
-      ...options,
+      ...fetchOptions,
       headers,
+      signal: fetchOptions.signal || controller.signal,
     });
-  } catch {
+  } catch (err) {
+    if (err?.name === 'AbortError') {
+      throw new ApiError('Request timed out. Please check your connection and try again.', 408);
+    }
     throw new ApiError(
       'Cannot reach the backend server. Please check your backend connection.',
-      0
+      0,
     );
+  } finally {
+    window.clearTimeout(timeoutId);
   }
 
   let data = null;
-
   const contentType = res.headers.get('content-type') || '';
-
   if (contentType.includes('application/json')) {
     data = await res.json();
   }
@@ -80,7 +99,7 @@ async function request(url, options = {}) {
     throw new ApiError(
       data?.error || `Request failed (${res.status})`,
       res.status,
-      data?.details || null
+      data?.details || null,
     );
   }
 
@@ -91,13 +110,24 @@ async function request(url, options = {}) {
 export const publicApi = {
   getPortfolio: () => request('/api/public/portfolio'),
 
+  getProjects: (params = {}) => {
+    const qs = new URLSearchParams();
+    if (params.q) qs.set('q', params.q);
+    if (params.category && params.category !== 'All') qs.set('category', params.category);
+    if (params.page) qs.set('page', String(params.page));
+    if (params.limit) qs.set('limit', String(params.limit));
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    return request(`/api/public/projects${suffix}`);
+  },
+
   getProject: (id) =>
     request(`/api/public/projects/${encodeURIComponent(id)}`),
 
-  sendMessage: (payload) =>
+  sendMessage: (payload, idempotencyKey) =>
     request('/api/public/contact', {
       method: 'POST',
       body: JSON.stringify(payload),
+      idempotencyKey,
     }),
 };
 
@@ -133,23 +163,25 @@ export const authApi = {
 export const adminApi = {
   getOverview: () => request('/api/admin/overview'),
 
+  getMetrics: () => request('/api/admin/metrics'),
+
   uploadImage: (file) => {
     const formData = new FormData();
     formData.append('image', file);
-
     return request('/api/admin/upload', {
       method: 'POST',
       body: formData,
+      timeoutMs: UPLOAD_TIMEOUT_MS,
     });
   },
 
   uploadResume: (file) => {
     const formData = new FormData();
     formData.append('resume', file);
-
     return request('/api/admin/upload-resume', {
       method: 'POST',
       body: formData,
+      timeoutMs: UPLOAD_TIMEOUT_MS,
     });
   },
 
@@ -162,6 +194,7 @@ export const adminApi = {
     request('/api/admin/skills', {
       method: 'POST',
       body: JSON.stringify(payload),
+      idempotencyKey: generateIdempotencyKey('skill'),
     }),
 
   updateSkill: (id, payload) =>
@@ -179,6 +212,7 @@ export const adminApi = {
     request('/api/admin/projects', {
       method: 'POST',
       body: JSON.stringify(payload),
+      idempotencyKey: generateIdempotencyKey('project'),
     }),
 
   updateProject: (id, payload) =>
@@ -196,6 +230,7 @@ export const adminApi = {
     request('/api/admin/experiences', {
       method: 'POST',
       body: JSON.stringify(payload),
+      idempotencyKey: generateIdempotencyKey('exp'),
     }),
 
   updateExperience: (id, payload) =>
@@ -213,6 +248,7 @@ export const adminApi = {
     request('/api/admin/education', {
       method: 'POST',
       body: JSON.stringify(payload),
+      idempotencyKey: generateIdempotencyKey('edu'),
     }),
 
   updateEducation: (id, payload) =>

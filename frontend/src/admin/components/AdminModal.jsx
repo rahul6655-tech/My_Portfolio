@@ -1,23 +1,9 @@
-import { useEffect } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { HiOutlineX } from 'react-icons/hi';
+import { FaTimes } from 'react-icons/fa';
+import { useModalLock } from '../../hooks/useModalLock.js';
 
 export default function AdminModal({ open, title, onClose, maxWidth = 'max-w-xl', children }) {
-  useEffect(() => {
-    if (!open) return undefined;
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-
-    const onKeyDown = (e) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKeyDown);
-
-    return () => {
-      document.body.style.overflow = prevOverflow;
-      window.removeEventListener('keydown', onKeyDown);
-    };
-  }, [open, onClose]);
+  useModalLock(open, onClose);
 
   return (
     <AnimatePresence>
@@ -33,10 +19,10 @@ export default function AdminModal({ open, title, onClose, maxWidth = 'max-w-xl'
             role="dialog"
             aria-modal="true"
             aria-label={title}
-            initial={{ opacity: 0, scale: 0.94, y: 18 }}
+            initial={{ opacity: 0, scale: 0.95, y: 14 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.95, y: 12 }}
-            transition={{ type: 'spring', stiffness: 360, damping: 30 }}
+            exit={{ opacity: 0, scale: 0.96, y: 10 }}
+            transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
             onClick={(e) => e.stopPropagation()}
             className={`relative max-h-[90dvh] w-full ${maxWidth} overflow-y-auto thin-scroll rounded-2xl bg-white p-5 shadow-2xl sm:p-7`}
           >
@@ -46,9 +32,9 @@ export default function AdminModal({ open, title, onClose, maxWidth = 'max-w-xl'
                 type="button"
                 onClick={onClose}
                 aria-label="Close modal"
-                className="rounded-lg p-1.5 text-light transition hover:bg-tint hover:text-dark"
+                className="rounded-lg p-2 text-light transition hover:bg-tint hover:text-dark active:scale-95"
               >
-                <HiOutlineX className="h-5 w-5" />
+                <FaTimes className="h-4 w-4" />
               </button>
             </div>
             {children}

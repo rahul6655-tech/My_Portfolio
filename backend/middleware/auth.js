@@ -1,6 +1,7 @@
 const crypto = require('node:crypto');
 const jwt = require('jsonwebtoken');
 const AdminSession = require('../models/AdminSession');
+const { ROLES } = require('./rbac');
 
 const ADMIN_COOKIE_NAME = 'pf_admin_token';
 const SESSION_MAX_AGE_MS = 2 * 60 * 60 * 1000; // 2 hours max lifetime
@@ -21,12 +22,28 @@ function signPending2faToken(email) {
   return jwt.sign({ sub: email, scope: '2fa_pending' }, getJwtSecret(), { expiresIn: '5m' });
 }
 
-// Creates a REAL server-side session document in MongoDB (adminsessions collection)
+function getSecureCookieOptions() {
+  const isProd = process.env.NODE_ENV === 'production';
+  return {
+    httpOnly: true,
+    secure: isProd,
+    sameSite: isProd ? 'strict' : 'lax',
+    path: '/',
+  };
+}
+
+function setAdminSessionCookie(res, token) {
+  // No maxAge => session cookie clears when browser closes
+  res.cookie(ADMIN_COOKIE_NAME, token, getSecureCookieOptions());
+}
+
+// Creates a server-side session document in MongoDB (adminsessions collection)
 async function createAdminSession(admin, req) {
   const sid = crypto.randomBytes(32).toString('hex');
   const sessionHash = hashSessionId(sid);
   const now = new Date();
   const expiresAt = new Date(now.getTime() + SESSION_MAX_AGE_MS);
+  const role = ROLES.includes(admin.role) ? admin.role : 'admin';
 
   const sessionDoc = await AdminSession.create({
     sessionHash,
@@ -43,7 +60,7 @@ async function createAdminSession(admin, req) {
       sub: admin.email,
       aid: String(admin._id),
       sid,
-      role: 'admin',
+      role,
       scope: 'admin_full',
       twoFactorVerified: true,
     },
@@ -51,14 +68,17 @@ async function createAdminSession(admin, req) {
     { expiresIn: '2h' },
   );
 
-  return { token, session: sessionDoc };
+  return { token, session: sessionDoc, role };
 }
 
-// Strict Bearer token from tab-scoped sessionStorage (closes tab = instant logout)
+// Reads strict Bearer token first (tab-scoped sessionStorage); falls back to HttpOnly cookie
 function extractToken(req) {
   const header = req.headers.authorization;
   if (header && header.startsWith('Bearer ')) {
     return header.slice(7).trim();
+  }
+  if (req.cookies && typeof req.cookies[ADMIN_COOKIE_NAME] === 'string' && req.cookies[ADMIN_COOKIE_NAME].trim()) {
+    return req.cookies[ADMIN_COOKIE_NAME].trim();
   }
   return null;
 }
@@ -94,7 +114,7 @@ async function requireAdminAuth(req, res, next) {
   }
 
   if (
-    payload.role !== 'admin' ||
+    !ROLES.includes(payload.role) ||
     payload.scope !== 'admin_full' ||
     payload.twoFactorVerified !== true ||
     !payload.sid
@@ -114,7 +134,7 @@ async function requireAdminAuth(req, res, next) {
       return res.status(401).json({ error: 'Session timed out due to inactivity. Please sign in again.' });
     }
 
-    // Throttle lastActivityAt writes to once per minute to avoid an Atlas round-trip on every click
+    // Throttle lastActivityAt writes to once per minute to avoid extra DB round-trips
     if (now - sessionDoc.lastActivityAt.getTime() > 60 * 1000) {
       sessionDoc.lastActivityAt = new Date(now);
       await sessionDoc.save();
@@ -149,16 +169,13 @@ async function destroyOtherAdminSessions(adminId, keepSessionId) {
 }
 
 function clearLegacyAdminCookie(res) {
-  res.clearCookie(ADMIN_COOKIE_NAME, {
-    httpOnly: true,
-    sameSite: 'lax',
-    secure: process.env.NODE_ENV === 'production',
-    path: '/',
-  });
+  res.clearCookie(ADMIN_COOKIE_NAME, getSecureCookieOptions());
 }
 
 module.exports = {
   ADMIN_COOKIE_NAME,
+  getSecureCookieOptions,
+  setAdminSessionCookie,
   signPending2faToken,
   createAdminSession,
   requirePending2fa,

@@ -1,6 +1,6 @@
 const crypto = require('node:crypto');
-const bcrypt = require('bcryptjs');
 const Admin = require('../models/Admin');
+const { hashPassword } = require('./password');
 const Profile = require('../models/Profile');
 const Skill = require('../models/Skill');
 const Project = require('../models/Project');
@@ -32,6 +32,10 @@ const INITIAL_PROFILE = {
     'API Integration Developer',
   ],
   heroChips: ['React.js', 'Tailwind CSS', 'Node & MongoDB'],
+  highlightsStrip: Profile.DEFAULTS.highlightsStrip,
+  engineeringPillars: Profile.DEFAULTS.engineeringPillars,
+  services: Profile.DEFAULTS.services,
+  workflowSteps: Profile.DEFAULTS.workflowSteps,
   projectsPerPage: 3,
   contactIntro:
     'Looking for a Web Developer or want to collaborate on a React.js / MERN project? Reach out directly or send a message below.',
@@ -48,11 +52,14 @@ const INITIAL_PROFILE = {
     website: '',
   },
   sections: {
+    highlights: true,
     about: true,
     projects: true,
     experience: true,
     education: true,
     skills: true,
+    services: true,
+    workflow: true,
     cta: true,
   },
 };
@@ -121,6 +128,7 @@ const INITIAL_PROJECTS = [
     category: 'React.js, Web App',
     detailCategory: 'React.js, HTML, CSS, JavaScript',
     techStack: 'React.js, HTML, CSS, JavaScript',
+    architectureFlow: 'React.js Components → Local Billing State Engine → Responsive UI',
     summary: 'Developed a responsive Smart Billing System using React.js to simplify and manage day-to-day billing operations with dynamic subtotal, total, and product-wise calculations.',
     thumbnailUrl: '/images/smart-billing.jpg',
     featured: true,
@@ -156,6 +164,7 @@ const INITIAL_PROJECTS = [
     category: 'React.js, UI Design',
     detailCategory: 'React.js, HTML, CSS, JavaScript',
     techStack: 'React.js, HTML, CSS, JavaScript',
+    architectureFlow: 'Category Filters → React.js News Feed → Article Reader View',
     summary: 'Developed a responsive Smart News Portal using React.js for browsing and reading news with category filters, headline cards, and dynamic interactive frontend features.',
     thumbnailUrl: '/images/smart-news.jpg',
     featured: true,
@@ -185,6 +194,7 @@ const INITIAL_PROJECTS = [
     category: 'MERN Stack, Tailwind',
     detailCategory: 'React.js, Node.js, Express, MongoDB, Tailwind CSS',
     techStack: 'React.js, Tailwind CSS, Node.js, Express, MongoDB, Formik, Yup',
+    architectureFlow: 'React + Vite UI → Express.js REST API (JWT + 2FA) → MongoDB (Mongoose)',
     summary: 'Full-stack personal portfolio inspired by Figma UI with Framer Motion animations, Formik + Yup validation, Toastify alerts, and a hidden MongoDB-powered Admin panel secured by TOTP 2FA.',
     thumbnailUrl: '/images/dashboard.jpg',
     featured: true,
@@ -212,17 +222,24 @@ async function seedDatabaseIfNeeded() {
   const adminCount = await Admin.countDocuments();
   if (adminCount === 0) {
     const adminPassword = process.env.ADMIN_PASSWORD || crypto.randomBytes(12).toString('base64url');
-    const passwordHash = await bcrypt.hash(adminPassword, 10);
+    const passwordHash = await hashPassword(adminPassword);
     await Admin.create({
       email: adminEmail,
       passwordHash,
+      role: 'super_admin',
       twoFactorEnabled: true,
     });
     if (!process.env.ADMIN_PASSWORD) {
-      console.warn(`[bootstrap] Temporary password for ${adminEmail}: ${adminPassword}`);
+      console.warn(`[bootstrap] Temporary password generated for ${adminEmail}. Set ADMIN_PASSWORD in .env.`);
     } else {
-      console.log(`[seed] Created Admin account for ${adminEmail}`);
+      console.log(`[seed] Created Admin account for ${adminEmail} (Argon2id hashed)`);
     }
+  } else {
+    // Ensure existing primary admin accounts have a valid RBAC role
+    await Admin.collection.updateMany(
+      { $or: [{ role: { $exists: false } }, { role: null }] },
+      { $set: { role: 'super_admin' } },
+    );
   }
 
   if ((await Profile.countDocuments()) === 0) {
@@ -240,6 +257,10 @@ async function seedDatabaseIfNeeded() {
         'availabilityText',
         'typedRoles',
         'heroChips',
+        'highlightsStrip',
+        'engineeringPillars',
+        'services',
+        'workflowSteps',
         'projectsPerPage',
         'contactIntro',
         'ctaEyebrow',
@@ -255,6 +276,12 @@ async function seedDatabaseIfNeeded() {
       }
       if (!rawProfile.sections) {
         updates.sections = INITIAL_PROFILE.sections;
+      } else {
+        for (const secKey of ['highlights', 'services', 'workflow']) {
+          if (rawProfile.sections[secKey] === undefined) {
+            updates[`sections.${secKey}`] = true;
+          }
+        }
       }
       if (rawProfile.socials && (rawProfile.socials.twitter === undefined || rawProfile.socials.website === undefined)) {
         updates['socials.twitter'] = rawProfile.socials.twitter || '';

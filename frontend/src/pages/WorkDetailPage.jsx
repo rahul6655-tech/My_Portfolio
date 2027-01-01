@@ -1,8 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { FaArrowLeft, FaArrowRight, FaCheckCircle, FaExternalLinkAlt, FaGithub, FaImage } from 'react-icons/fa';
+import { FaArrowLeft, FaArrowRight, FaCheckCircle, FaExternalLinkAlt, FaGithub } from 'react-icons/fa';
 import { publicApi } from '../services/api.js';
 import { usePortfolio } from '../context/PortfolioContext.jsx';
+import ArchitectureFlow from '../components/ArchitectureFlow.jsx';
+import ProjectFallbackArt from '../components/ProjectFallbackArt.jsx';
+import { WorkDetailSkeleton } from '../components/SkeletonLoader.jsx';
 import PageTransition from '../components/PageTransition.jsx';
 
 export default function WorkDetailPage() {
@@ -64,14 +67,7 @@ export default function WorkDetailPage() {
   }, [project?.detailCategory, project?.category, stackItems]);
 
   if (loading) {
-    return (
-      <div className="mx-auto max-w-[860px] px-4 py-20 sm:px-8">
-        <div className="animate-pulse space-y-6">
-          <div className="h-12 w-3/4 rounded bg-tint dark:bg-surfaceAlt" />
-          <div className="h-72 rounded-xl bg-tint dark:bg-surfaceAlt sm:h-80" />
-        </div>
-      </div>
-    );
+    return <WorkDetailSkeleton />;
   }
 
   if (error || !project) {
@@ -138,22 +134,25 @@ export default function WorkDetailPage() {
           </div>
         )}
 
-        <div className="mt-7 overflow-hidden rounded-2xl border border-divider/60 bg-tint/60 shadow-soft dark:border-white/10 dark:bg-surface">
+        <div className="mt-7 aspect-[16/10] overflow-hidden rounded-xl border border-divider/60 bg-tint/60 dark:border-white/10 dark:bg-surface">
           {project.thumbnailUrl && !thumbFailed ? (
             <img
               src={project.thumbnailUrl}
               alt={project.title}
               decoding="async"
               onError={() => setThumbFailed(true)}
-              className="max-h-[400px] w-full object-cover"
+              className="h-full w-full object-cover"
             />
           ) : (
-            <div className="flex h-60 w-full flex-col items-center justify-center gap-2 text-light">
-              <FaImage className="h-10 w-10 opacity-50" />
-              <span className="text-[12px] font-semibold uppercase tracking-wider">Preview unavailable</span>
-            </div>
+            <ProjectFallbackArt project={project} />
           )}
         </div>
+
+        {project.architectureFlow && (
+          <div className="mt-7">
+            <ArchitectureFlow flow={project.architectureFlow} />
+          </div>
+        )}
 
         {Array.isArray(project.highlights) && project.highlights.length > 0 && (
           <section className="mt-9 rounded-2xl border border-divider/70 bg-tint/50 p-5 dark:border-white/10 dark:bg-surface sm:p-6">

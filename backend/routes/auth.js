@@ -1,8 +1,8 @@
 const express = require('express');
-const bcrypt = require('bcryptjs');
 const rateLimit = require('express-rate-limit');
 const Admin = require('../models/Admin');
 const Profile = require('../models/Profile');
+const { verifyPassword, hashPassword } = require('../utils/password');
 const {
   generateEmailOtp,
   hashOtp,
@@ -16,6 +16,7 @@ const {
   destroyAdminSession,
   requireAdminAuth,
   requirePending2fa,
+  setAdminSessionCookie,
   signPending2faToken,
 } = require('../middleware/auth');
 const {
@@ -69,8 +70,14 @@ router.post('/login', authLimiter, validateBody(loginSchema), async (req, res, n
     const admin = await Admin.findOne({ email: email.toLowerCase() });
     if (!admin) return res.status(401).json({ error: 'Invalid credentials.' });
 
-    const passwordMatches = await bcrypt.compare(password, admin.passwordHash);
+    const { valid: passwordMatches, needsRehash } = await verifyPassword(admin.passwordHash, password);
     if (!passwordMatches) return res.status(401).json({ error: 'Invalid credentials.' });
+
+    // Transparently upgrade legacy bcrypt hashes to Argon2id on successful sign-in
+    if (needsRehash) {
+      admin.passwordHash = await hashPassword(password);
+      await admin.save();
+    }
 
     clearLegacyAdminCookie(res);
 
@@ -157,13 +164,15 @@ router.post('/verify-2fa', authLimiter, validateBody(verify2faSchema), requirePe
     await admin.save();
 
     clearLegacyAdminCookie(res);
-    const { token, session } = await createAdminSession(admin, req);
+    const { token, session, role } = await createAdminSession(admin, req);
+    setAdminSessionCookie(res, token);
 
     return res.json({
       authenticated: true,
       token,
       admin: {
         email: admin.email,
+        role,
         twoFactorEnabled: true,
         lastLoginAt: admin.lastLoginAt,
         session: {
@@ -187,6 +196,7 @@ router.get('/me', requireAdminAuth, async (req, res, next) => {
       authenticated: true,
       admin: {
         email: admin.email,
+        role: admin.role || 'admin',
         twoFactorEnabled: true,
         lastLoginAt: admin.lastLoginAt,
         session: req.adminSession

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { toast } from 'react-toastify';
 import {
+  FaBars,
   FaBell,
   FaBriefcase,
   FaChevronDown,
@@ -14,13 +15,14 @@ import {
   FaShieldAlt,
   FaSignOutAlt,
   FaTachometerAlt,
+  FaTimes,
   FaTools,
   FaUserEdit,
   FaUserTie,
 } from 'react-icons/fa';
-import { HiOutlineMenuAlt2, HiOutlineX } from 'react-icons/hi';
 import { adminApi, authApi, clearAdminToken, getAdminToken } from '../services/api.js';
 import { usePortfolio } from '../context/PortfolioContext.jsx';
+import { useDebounce } from '../hooks/useDebounce.js';
 import BrandLogo from '../components/BrandLogo.jsx';
 import AdminAuthGate from './AdminAuthGate.jsx';
 import OverviewTab from './tabs/OverviewTab.jsx';
@@ -53,6 +55,7 @@ export default function AdminPage() {
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [quickSearch, setQuickSearch] = useState('');
+  const debouncedQuickSearch = useDebounce(quickSearch, 250);
   const [addSignal, setAddSignal] = useState({ tab: '', count: 0 });
   const accountMenuRef = useRef(null);
 
@@ -201,7 +204,7 @@ export default function AdminPage() {
               className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
               aria-label="Close menu"
             >
-              <HiOutlineX className="h-5 w-5" />
+              <FaTimes className="h-4 w-4" />
             </button>
           </div>
         )}
@@ -285,7 +288,7 @@ export default function AdminPage() {
             className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-[#1A2138] hover:bg-slate-100 lg:hidden"
             aria-label="Open admin menu"
           >
-            <HiOutlineMenuAlt2 className="h-5 w-5" />
+            <FaBars className="h-4 w-4" />
           </button>
 
           <div ref={accountMenuRef} className="relative lg:w-[238px]">
@@ -373,8 +376,8 @@ export default function AdminPage() {
             placeholder="Quick search projects, skills, messages..."
             className="w-full rounded-xl bg-slate-50 py-2 pl-10 pr-4 text-[13.5px] text-[#1A2138] placeholder:text-slate-400 transition focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#008CA8]/20"
           />
-          {quickSearch.trim().length >= 2 && activeTab === 'overview' && (() => {
-            const q = quickSearch.trim().toLowerCase();
+          {debouncedQuickSearch.trim().length >= 2 && activeTab === 'overview' && (() => {
+            const q = debouncedQuickSearch.trim().toLowerCase();
             const hits = [
               ...(overview?.projects || [])
                 .filter((p) => p.title?.toLowerCase().includes(q) || p.category?.toLowerCase().includes(q))
@@ -496,14 +499,14 @@ export default function AdminPage() {
                 <OverviewTab
                   overview={overview}
                   onNavigate={navigateToTab}
-                  searchQuery={quickSearch}
+                  searchQuery={debouncedQuickSearch}
                 />
               )}
               {activeTab === 'projects' && (
                 <ProjectsTab
                   projects={overview?.projects || []}
                   onChanged={handleDataChanged}
-                  searchQuery={quickSearch}
+                  searchQuery={debouncedQuickSearch}
                   openAddCount={addSignal.tab === 'projects' ? addSignal.count : 0}
                   onAddConsumed={clearAddSignal}
                 />
@@ -512,7 +515,7 @@ export default function AdminPage() {
                 <SkillsTab
                   skills={overview?.skills || []}
                   onChanged={handleDataChanged}
-                  searchQuery={quickSearch}
+                  searchQuery={debouncedQuickSearch}
                   openAddCount={addSignal.tab === 'skills' ? addSignal.count : 0}
                   onAddConsumed={clearAddSignal}
                 />
@@ -521,7 +524,7 @@ export default function AdminPage() {
                 <ExperienceTab
                   experiences={overview?.experiences || []}
                   onChanged={handleDataChanged}
-                  searchQuery={quickSearch}
+                  searchQuery={debouncedQuickSearch}
                   openAddCount={addSignal.tab === 'experience' ? addSignal.count : 0}
                   onAddConsumed={clearAddSignal}
                 />
@@ -530,7 +533,7 @@ export default function AdminPage() {
                 <EducationTab
                   education={overview?.education || []}
                   onChanged={handleDataChanged}
-                  searchQuery={quickSearch}
+                  searchQuery={debouncedQuickSearch}
                   openAddCount={addSignal.tab === 'education' ? addSignal.count : 0}
                   onAddConsumed={clearAddSignal}
                 />
@@ -539,7 +542,7 @@ export default function AdminPage() {
                 <MessagesTab
                   messages={overview?.messages || []}
                   onChanged={handleDataChanged}
-                  searchQuery={quickSearch}
+                  searchQuery={debouncedQuickSearch}
                 />
               )}
               {activeTab === 'profile' && (

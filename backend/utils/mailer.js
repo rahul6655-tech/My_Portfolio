@@ -1,5 +1,17 @@
 const crypto = require('node:crypto');
 const nodemailer = require('nodemailer');
+const { CircuitBreaker } = require('./circuitBreaker');
+const logger = require('./logger');
+
+const emailBreaker = new CircuitBreaker({
+  name: 'email-provider',
+  failureThreshold: 3,
+  resetTimeoutMs: 30000,
+});
+
+function getEmailBreakerStats() {
+  return emailBreaker.getStats();
+}
 
 function generateEmailOtp() {
   return String(crypto.randomInt(100000, 1000000));
@@ -76,7 +88,7 @@ function createTransporter() {
   });
 }
 
-async function deliverEmail({ from, to, replyTo, replyToEmail, replyToName, subject, text, html, brandName }) {
+async function _deliverEmailRaw({ from, to, replyTo, replyToEmail, replyToName, subject, text, html, brandName }) {
   // 1) Resend HTTPS API (port 443 — works on Render Free tier where SMTP ports are blocked)
   if (process.env.RESEND_API_KEY) {
     const resendFrom =
@@ -151,6 +163,10 @@ async function deliverEmail({ from, to, replyTo, replyToEmail, replyToName, subj
   if (replyTo) mailOptions.replyTo = replyTo;
   await transporter.sendMail(mailOptions);
   return { deliveredVia: 'email' };
+}
+
+async function deliverEmail(args) {
+  return emailBreaker.execute(() => _deliverEmailRaw(args));
 }
 
 function summarizeUserAgent(ua) {
@@ -273,13 +289,11 @@ async function sendOtpEmail(toEmail, otp, meta = {}) {
   const ipLabel = meta.ip ? String(meta.ip).replace(/^::ffff:/, '') : 'Direct connection';
 
   if (!isEmailConfigured()) {
-    console.log('\n=================================================');
-    console.log(`[2FA EMAIL OTP - DEV CONSOLE] To: ${toEmail}`);
-    console.log(`Your 6-digit login code is:  ${otp}`);
-    console.log(`Requested: ${requestedAt} | Device: ${deviceLabel}`);
-    console.log('Valid for 5 minutes. (Set RESEND_API_KEY, BREVO_API_KEY,');
-    console.log('or SMTP_USER & SMTP_PASS in backend/.env to send emails!)');
-    console.log('=================================================\n');
+    if (process.env.NODE_ENV === 'development') {
+      console.log(`[2FA DEV CONSOLE] Code for ${maskEmail(toEmail)}: ${otp} (valid 5m)`);
+    } else if (process.env.NODE_ENV !== 'test') {
+      logger.warn('2FA OTP requested but no email provider is configured', { to: maskEmail(toEmail) });
+    }
     return { deliveredVia: 'console' };
   }
 
@@ -392,12 +406,12 @@ async function sendContactNotificationEmail(messageDoc, ownerEmail, meta = {}) {
   const adminInboxUrl = clientOrigin ? `${clientOrigin.replace(/\/$/, '')}/admin` : '';
 
   if (!isEmailConfigured()) {
-    console.log('\n=================================================');
-    console.log(`[CONTACT EMAIL - DEV CONSOLE] To: ${ownerEmail}`);
-    console.log(`From: ${messageDoc.name} <${messageDoc.email}>`);
-    console.log(`Subject: ${messageDoc.subject}`);
-    console.log(`Message: ${messageDoc.message}`);
-    console.log('=================================================\n');
+    if (process.env.NODE_ENV !== 'test') {
+      logger.info('Contact email notification queued (dev console mode)', {
+        to: maskEmail(ownerEmail),
+        subject: messageDoc.subject,
+      });
+    }
     return { deliveredVia: 'console' };
   }
 
@@ -495,4 +509,5 @@ module.exports = {
   isSmtpConfigured,
   sendOtpEmail,
   sendContactNotificationEmail,
+  getEmailBreakerStats,
 };

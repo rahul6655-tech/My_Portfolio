@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
-import { HiOutlineMenuAlt3, HiOutlineMoon, HiOutlineSun, HiOutlineX } from 'react-icons/hi';
+import { FaBars, FaDownload, FaMoon, FaSun, FaTimes } from 'react-icons/fa';
 import { usePortfolio } from '../context/PortfolioContext.jsx';
 import { useTheme } from '../context/ThemeContext.jsx';
 import BrandLogo from './BrandLogo.jsx';
@@ -16,6 +16,8 @@ export default function Navbar() {
   const { isDark, toggleTheme } = useTheme();
 
   const sections = profile?.sections || {};
+  const resumeHref = profile?.resumeUrl || '/api/public/resume';
+
   const navItems = useMemo(
     () =>
       [
@@ -37,14 +39,16 @@ export default function Navbar() {
         setActiveSection('');
         return;
       }
-      const sectionIds = ['about', 'works-preview', 'experience', 'skills'];
+      const sectionIds = ['about', 'works-preview', 'experience', 'skills', 'services', 'workflow'];
       let current = '';
       for (const sid of sectionIds) {
         const el = document.getElementById(sid);
         if (el) {
           const rect = el.getBoundingClientRect();
           if (rect.top <= 160) {
-            current = sid === 'works-preview' ? 'works' : sid;
+            if (sid === 'works-preview') current = 'works';
+            else if (sid === 'services' || sid === 'workflow') current = 'skills';
+            else current = sid;
           }
         }
       }
@@ -82,10 +86,10 @@ export default function Navbar() {
 
   return (
     <header
-      className={`sticky top-0 z-40 transition-[background-color,border-color,box-shadow] duration-200 ${
+      className={`sticky top-0 z-40 transition-[background-color,border-color,box-shadow,backdrop-filter] duration-200 ${
         scrolled
-          ? 'border-b border-divider/80 bg-white/[0.98] shadow-[0_2px_12px_rgba(33,36,61,0.06)] dark:border-white/10 dark:bg-night/[0.98]'
-          : 'bg-white dark:bg-night'
+          ? 'border-b border-divider/70 bg-white/80 shadow-[0_6px_24px_-12px_rgba(33,36,61,0.14)] backdrop-blur-lg dark:border-white/10 dark:bg-night/80'
+          : 'bg-white/95 backdrop-blur-sm dark:bg-night/95'
       }`}
     >
       <div className="mx-auto flex h-[72px] max-w-[1152px] items-center justify-between gap-3 px-4 sm:px-8 lg:px-14">
@@ -95,14 +99,17 @@ export default function Navbar() {
             setMenuOpen(false);
             window.scrollTo({ top: 0, behavior: 'smooth' });
           }}
-          className="inline-flex min-w-0 items-center focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary focus-visible:ring-offset-2 rounded-lg"
+          className="inline-flex min-w-0 shrink-0 items-center rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary focus-visible:ring-offset-2"
           aria-label="Home"
         >
           <BrandLogo profile={profile} size="md" />
         </Link>
 
-        {/* Desktop Nav */}
-        <nav className="hidden items-center gap-6 md:flex" aria-label="Primary">
+        {/* Centered Frosted-Glass Pill Nav */}
+        <nav
+          aria-label="Primary"
+          className="hidden items-center gap-0.5 rounded-full border border-divider/70 bg-tint/70 p-1 shadow-[inset_0_1px_0_rgba(255,255,255,0.6)] backdrop-blur-md dark:border-white/10 dark:bg-surface/85 md:flex lg:gap-1"
+        >
           {navItems.map((item) => {
             const active = isItemActive(item);
             return (
@@ -110,32 +117,43 @@ export default function Navbar() {
                 key={item.id}
                 type="button"
                 onClick={() => handleNavClick(item)}
-                className={`relative py-1 text-[16px] font-medium transition-colors ${
+                className={`relative isolate whitespace-nowrap rounded-full px-3 py-1.5 text-[13.5px] font-medium transition-colors lg:px-4 lg:text-[14.5px] ${
                   active
                     ? 'text-primary'
-                    : 'text-dark hover:text-primary dark:text-slate-200 dark:hover:text-primary'
+                    : 'text-dark/85 hover:text-primary dark:text-slate-200 dark:hover:text-primary'
                 }`}
               >
-                {item.label}
                 {active && (
                   <motion.span
-                    layoutId="nav-active-underline"
-                    className="absolute inset-x-0 -bottom-0.5 h-[2px] rounded-full bg-primary"
+                    layoutId="nav-active-pill"
+                    className="absolute inset-0 z-0 rounded-full bg-white shadow-sm dark:bg-surfaceAlt"
                     transition={{ type: 'spring', stiffness: 420, damping: 32 }}
                   />
                 )}
+                <span className="relative z-10">{item.label}</span>
               </button>
             );
           })}
+        </nav>
 
-          {/* Dark / Light Mode Toggle */}
+        {/* Desktop Right Actions */}
+        <div className="hidden shrink-0 items-center gap-2 md:flex">
+          <a
+            href={resumeHref}
+            download
+            className="inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-full border border-divider/80 bg-white px-3 text-[13px] font-semibold text-dark shadow-sm transition hover:border-secondary hover:text-secondary dark:border-white/15 dark:bg-surface dark:text-slate-100 dark:hover:border-secondary lg:h-10 lg:px-4 lg:text-[13.5px]"
+          >
+            <FaDownload className="h-3 w-3 text-secondary" />
+            <span>Resume</span>
+          </a>
+
           <motion.button
             type="button"
             onClick={toggleTheme}
             whileTap={{ scale: 0.88 }}
-            whileHover={{ scale: 1.08 }}
+            whileHover={{ scale: 1.06 }}
             aria-label={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
-            className="ml-2 flex h-10 w-10 items-center justify-center rounded-full border border-divider/80 bg-tint/60 text-dark transition hover:border-secondary hover:text-secondary dark:border-white/15 dark:bg-surfaceAlt dark:text-amber-300 dark:hover:border-amber-300/60"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-divider/80 bg-tint/60 text-dark transition hover:border-secondary hover:text-secondary dark:border-white/15 dark:bg-surfaceAlt dark:text-amber-300 dark:hover:border-amber-300/60 lg:h-10 lg:w-10"
           >
             <AnimatePresence mode="wait" initial={false}>
               <motion.span
@@ -145,11 +163,11 @@ export default function Navbar() {
                 exit={{ rotate: 60, opacity: 0, scale: 0.6 }}
                 transition={{ duration: 0.2 }}
               >
-                {isDark ? <HiOutlineSun className="h-5 w-5" /> : <HiOutlineMoon className="h-5 w-5" />}
+                {isDark ? <FaSun className="h-4 w-4" /> : <FaMoon className="h-4 w-4" />}
               </motion.span>
             </AnimatePresence>
           </motion.button>
-        </nav>
+        </div>
 
         {/* Mobile Controls */}
         <div className="flex shrink-0 items-center gap-2 md:hidden">
@@ -159,7 +177,7 @@ export default function Navbar() {
             aria-label={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
             className="flex h-10 w-10 items-center justify-center rounded-full border border-divider/80 bg-tint/60 text-dark dark:border-white/15 dark:bg-surfaceAlt dark:text-amber-300"
           >
-            {isDark ? <HiOutlineSun className="h-5 w-5" /> : <HiOutlineMoon className="h-5 w-5" />}
+            {isDark ? <FaSun className="h-4 w-4" /> : <FaMoon className="h-4 w-4" />}
           </button>
           <button
             type="button"
@@ -168,7 +186,7 @@ export default function Navbar() {
             aria-label={menuOpen ? 'Close navigation menu' : 'Open navigation menu'}
             aria-expanded={menuOpen}
           >
-            {menuOpen ? <HiOutlineX className="h-7 w-7" /> : <HiOutlineMenuAlt3 className="h-7 w-7" />}
+            {menuOpen ? <FaTimes className="h-5 w-5" /> : <FaBars className="h-5 w-5" />}
           </button>
         </div>
       </div>
@@ -181,7 +199,7 @@ export default function Navbar() {
             animate={{ opacity: 1, height: 'auto' }}
             exit={{ opacity: 0, height: 0 }}
             transition={{ duration: 0.24, ease: 'easeOut' }}
-            className="max-h-[calc(100dvh-72px)] overflow-y-auto border-t border-divider/60 bg-white dark:border-white/10 dark:bg-surface md:hidden"
+            className="max-h-[calc(100dvh-72px)] overflow-y-auto border-t border-divider/60 bg-white/95 backdrop-blur-md dark:border-white/10 dark:bg-surface/95 md:hidden"
             aria-label="Mobile"
           >
             <div className="flex flex-col space-y-1 px-5 py-4">
@@ -214,6 +232,17 @@ export default function Navbar() {
                   {item.label}
                 </button>
               ))}
+              <div className="pt-2">
+                <a
+                  href={resumeHref}
+                  download
+                  onClick={() => setMenuOpen(false)}
+                  className="btn-outline w-full justify-center rounded-xl py-2.5 text-[15px]"
+                >
+                  <FaDownload className="h-3.5 w-3.5 text-secondary" />
+                  <span>Download Resume</span>
+                </a>
+              </div>
             </div>
           </motion.nav>
         )}

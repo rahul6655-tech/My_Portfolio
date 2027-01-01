@@ -6,6 +6,7 @@ import { toast } from 'react-toastify';
 import {
   FaAddressCard,
   FaIdBadge,
+  FaLayerGroup,
   FaPalette,
   FaPlus,
   FaSave,
@@ -14,6 +15,13 @@ import {
   FaUser,
 } from 'react-icons/fa';
 import { adminApi } from '../../services/api.js';
+import {
+  DEFAULT_ENGINEERING_PILLARS,
+  DEFAULT_HIGHLIGHTS_STRIP,
+  DEFAULT_SERVICES,
+  DEFAULT_WORKFLOW_STEPS,
+  resolveProfileArray,
+} from '../../utils/portfolioDefaults.js';
 import BrandLogo from '../../components/BrandLogo.jsx';
 import ImageField from '../components/ImageField.jsx';
 import ResumeField from '../components/ResumeField.jsx';
@@ -49,7 +57,13 @@ const SUB_TABS = [
     Icon: FaIdBadge,
     fields: ['name', 'greeting', 'role', 'bio', 'avatarUrl', 'availabilityText'],
   },
-  { id: 'about', label: 'About', Icon: FaUser, fields: ['aboutHeadline', 'aboutText'] },
+  { id: 'about', label: 'About & Pillars', Icon: FaUser, fields: ['aboutHeadline', 'aboutText', 'engineeringPillars'] },
+  {
+    id: 'delivery',
+    label: 'Services & Workflow',
+    Icon: FaLayerGroup,
+    fields: ['services', 'workflowSteps'],
+  },
   {
     id: 'contact',
     label: 'Contact, Resume & CTA',
@@ -66,11 +80,14 @@ const SUB_TABS = [
 ];
 
 const SECTION_ITEMS = [
-  { key: 'about', label: 'About & Stats Section', desc: 'Headline, bio text, 2×2 quick facts, and stat counters.' },
+  { key: 'highlights', label: 'Hero Highlights Strip', desc: 'Compact check-icon proof pills displayed under the hero.' },
+  { key: 'about', label: 'About, Pillars & Stats', desc: 'Headline, bio, 4 engineering pillars, facts, and stat counters.' },
   { key: 'projects', label: 'Projects Section', desc: 'Paginated "Projects I\'ve built" showcase & Works link.' },
   { key: 'experience', label: 'Work Experience Timeline', desc: 'Internships and job history.' },
   { key: 'education', label: 'Education Timeline', desc: 'Degrees, diploma, and college details.' },
-  { key: 'skills', label: 'Skills & Expertise', desc: 'Filterable skills cards and proficiency bars.' },
+  { key: 'skills', label: 'Skills & Technologies (2×2 Grid)', desc: 'Grouped category cards with scannable skill tiles.' },
+  { key: 'services', label: 'What I Build & Deliver', desc: '2×2 service cards with deliverables and contact links.' },
+  { key: 'workflow', label: 'Engineering Workflow', desc: '5-step connected timeline from discovery to launch.' },
   { key: 'cta', label: 'Bottom Contact Banner', desc: 'Dark call-to-action card above the footer.' },
 ];
 
@@ -111,6 +128,24 @@ export default function ProfileTab({ profile, onChanged, initialSubTab = 'hero' 
           availabilityText: profile?.availabilityText || 'Open to Opportunities',
           typedRoles: Array.isArray(profile?.typedRoles) && profile.typedRoles.length > 0 ? profile.typedRoles : [''],
           heroChips: Array.isArray(profile?.heroChips) ? profile.heroChips.slice(0, 3) : [],
+          highlightsStrip: resolveProfileArray(profile?.highlightsStrip, DEFAULT_HIGHLIGHTS_STRIP),
+          engineeringPillars: resolveProfileArray(profile?.engineeringPillars, DEFAULT_ENGINEERING_PILLARS).map((p) => ({
+            title: p?.title || '',
+            description: p?.description || '',
+            accent: ['teal', 'coral', 'indigo', 'emerald'].includes(p?.accent) ? p.accent : 'teal',
+          })),
+          services: resolveProfileArray(profile?.services, DEFAULT_SERVICES).map((s) => ({
+            title: s?.title || '',
+            tag: s?.tag || '',
+            target: s?.target || '',
+            description: s?.description || '',
+            deliverablesText: Array.isArray(s?.deliverables) ? s.deliverables.join(', ') : '',
+          })),
+          workflowSteps: resolveProfileArray(profile?.workflowSteps, DEFAULT_WORKFLOW_STEPS).map((w) => ({
+            title: w?.title || '',
+            description: w?.description || '',
+            deliverable: w?.deliverable || '',
+          })),
           projectsPerPage: profile?.projectsPerPage || 3,
           contactIntro: profile?.contactIntro || '',
           ctaEyebrow: profile?.ctaEyebrow || '',
@@ -126,11 +161,14 @@ export default function ProfileTab({ profile, onChanged, initialSubTab = 'hero' 
             website: profile?.socials?.website || '',
           },
           sections: {
+            highlights: profile?.sections?.highlights !== false,
             about: profile?.sections?.about !== false,
             projects: profile?.sections?.projects !== false,
             experience: profile?.sections?.experience !== false,
             education: profile?.sections?.education !== false,
             skills: profile?.sections?.skills !== false,
+            services: profile?.sections?.services !== false,
+            workflow: profile?.sections?.workflow !== false,
             cta: profile?.sections?.cta !== false,
           },
         }}
@@ -142,6 +180,37 @@ export default function ProfileTab({ profile, onChanged, initialSubTab = 'hero' 
               projectsPerPage: Number(values.projectsPerPage) || 3,
               typedRoles: (values.typedRoles || []).map((s) => s.trim()).filter(Boolean),
               heroChips: (values.heroChips || []).map((s) => s.trim()).filter(Boolean).slice(0, 3),
+              highlightsStrip: (values.highlightsStrip || []).map((s) => s.trim()).filter(Boolean).slice(0, 6),
+              engineeringPillars: (values.engineeringPillars || [])
+                .map((p) => ({
+                  title: String(p?.title || '').trim(),
+                  description: String(p?.description || '').trim(),
+                  accent: ['teal', 'coral', 'indigo', 'emerald'].includes(p?.accent) ? p.accent : 'teal',
+                }))
+                .filter((p) => p.title.length >= 2)
+                .slice(0, 6),
+              services: (values.services || [])
+                .map((s) => ({
+                  title: String(s?.title || '').trim(),
+                  tag: String(s?.tag || '').trim(),
+                  target: String(s?.target || '').trim(),
+                  description: String(s?.description || '').trim(),
+                  deliverables: String(s?.deliverablesText || '')
+                    .split(',')
+                    .map((d) => d.trim())
+                    .filter(Boolean)
+                    .slice(0, 6),
+                }))
+                .filter((s) => s.title.length >= 2)
+                .slice(0, 6),
+              workflowSteps: (values.workflowSteps || [])
+                .map((w) => ({
+                  title: String(w?.title || '').trim(),
+                  description: String(w?.description || '').trim(),
+                  deliverable: String(w?.deliverable || '').trim(),
+                }))
+                .filter((w) => w.title.length >= 2)
+                .slice(0, 8),
             };
             await adminApi.updateProfile(payload);
             toast.success('All site & profile settings saved live!');
@@ -321,6 +390,49 @@ export default function ProfileTab({ profile, onChanged, initialSubTab = 'hero' 
                         </FieldArray>
                       </div>
 
+                      {/* Hero Highlights Strip */}
+                      <div className="rounded-xl border border-slate-200/80 p-4">
+                        <FieldArray name="highlightsStrip">
+                          {({ push, remove }) => (
+                            <div className="space-y-2.5">
+                              <div className="flex items-center justify-between">
+                                <span className="text-[13.5px] font-bold text-[#1A2138]">Highlights Strip Under Hero (Max 6)</span>
+                                <button
+                                  type="button"
+                                  onClick={() => push('')}
+                                  disabled={(values.highlightsStrip || []).length >= 6}
+                                  className="inline-flex items-center gap-1 text-[12.5px] font-semibold text-[#1D6FD8] hover:underline disabled:opacity-40"
+                                >
+                                  <FaPlus className="h-2.5 w-2.5" /> Add Highlight
+                                </button>
+                              </div>
+                              {(values.highlightsStrip || []).length === 0 ? (
+                                <p className="text-[12.5px] text-slate-400">No highlight pills shown under the hero.</p>
+                              ) : (
+                                (values.highlightsStrip || []).map((_, idx) => (
+                                  <div key={idx} className="flex items-center gap-2">
+                                    <Field
+                                      name={`highlightsStrip.${idx}`}
+                                      placeholder="e.g. Hands-on React.js internship experience"
+                                      maxLength={80}
+                                      className="input-field py-2 text-[13.5px]"
+                                    />
+                                    <button
+                                      type="button"
+                                      onClick={() => remove(idx)}
+                                      className="rounded-lg p-2 text-primary hover:bg-primary/10"
+                                      aria-label="Remove highlight"
+                                    >
+                                      <FaTrash className="h-3.5 w-3.5" />
+                                    </button>
+                                  </div>
+                                ))
+                              )}
+                            </div>
+                          )}
+                        </FieldArray>
+                      </div>
+
                       <ImageField
                         label="Hero Avatar Photo (Optional)"
                         value={values.avatarUrl}
@@ -366,6 +478,200 @@ export default function ProfileTab({ profile, onChanged, initialSubTab = 'hero' 
                         <p className="mt-2 rounded-xl bg-slate-50 p-3 text-[12px] text-slate-500">
                           Education, college, location, and email in the About facts grid pull automatically from the <strong>Education</strong> and <strong>Contact &amp; CTA</strong> tabs.
                         </p>
+                      </div>
+
+                      {/* Core Engineering Pillars */}
+                      <div className="rounded-xl border border-slate-200/80 p-4">
+                        <FieldArray name="engineeringPillars">
+                          {({ push, remove }) => (
+                            <div className="space-y-3">
+                              <div className="flex items-center justify-between">
+                                <span className="text-[13.5px] font-bold text-[#1A2138]">Core Engineering Pillars (Max 6)</span>
+                                <button
+                                  type="button"
+                                  onClick={() => push({ title: '', description: '', accent: 'teal' })}
+                                  disabled={(values.engineeringPillars || []).length >= 6}
+                                  className="inline-flex items-center gap-1 text-[12.5px] font-semibold text-[#1D6FD8] hover:underline disabled:opacity-40"
+                                >
+                                  <FaPlus className="h-2.5 w-2.5" /> Add Pillar
+                                </button>
+                              </div>
+                              {(values.engineeringPillars || []).map((_, idx) => (
+                                <div key={idx} className="space-y-2.5 rounded-xl border border-slate-100 bg-slate-50/70 p-3">
+                                  <div className="flex items-center justify-between">
+                                    <span className="text-[11.5px] font-bold uppercase tracking-wider text-slate-400">
+                                      Pillar {idx + 1}
+                                    </span>
+                                    <button
+                                      type="button"
+                                      onClick={() => remove(idx)}
+                                      className="text-[12px] font-semibold text-primary hover:underline"
+                                    >
+                                      Remove
+                                    </button>
+                                  </div>
+                                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                                    <Field
+                                      name={`engineeringPillars.${idx}.title`}
+                                      placeholder="Pillar title"
+                                      className="input-field py-2 text-[13px] sm:col-span-2"
+                                    />
+                                    <Field
+                                      as="select"
+                                      name={`engineeringPillars.${idx}.accent`}
+                                      className="input-field py-2 text-[13px]"
+                                    >
+                                      <option value="teal">Teal Accent</option>
+                                      <option value="coral">Coral Accent</option>
+                                      <option value="indigo">Indigo Accent</option>
+                                      <option value="emerald">Emerald Accent</option>
+                                    </Field>
+                                  </div>
+                                  <Field
+                                    name={`engineeringPillars.${idx}.description`}
+                                    as="textarea"
+                                    rows="2"
+                                    placeholder="Short pillar description..."
+                                    className="input-field resize-none py-2 text-[13px]"
+                                  />
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                        </FieldArray>
+                      </div>
+                    </motion.div>
+                  )}
+
+                  {subTab === 'delivery' && (
+                    <motion.div
+                      key="tab-delivery"
+                      initial={{ opacity: 0, y: 8 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -6 }}
+                      transition={{ duration: 0.18 }}
+                      className="space-y-6"
+                    >
+                      {/* Services */}
+                      <div className="rounded-xl border border-slate-200/80 p-4">
+                        <FieldArray name="services">
+                          {({ push, remove }) => (
+                            <div className="space-y-3">
+                              <div className="flex items-center justify-between">
+                                <span className="text-[13.5px] font-bold text-[#1A2138]">What I Build &amp; Deliver (Max 6)</span>
+                                <button
+                                  type="button"
+                                  onClick={() => push({ title: '', tag: '', target: '', description: '', deliverablesText: '' })}
+                                  disabled={(values.services || []).length >= 6}
+                                  className="inline-flex items-center gap-1 text-[12.5px] font-semibold text-[#1D6FD8] hover:underline disabled:opacity-40"
+                                >
+                                  <FaPlus className="h-2.5 w-2.5" /> Add Service
+                                </button>
+                              </div>
+                              {(values.services || []).map((_, idx) => (
+                                <div key={idx} className="space-y-2.5 rounded-xl border border-slate-100 bg-slate-50/70 p-3">
+                                  <div className="flex items-center justify-between">
+                                    <span className="text-[11.5px] font-bold uppercase tracking-wider text-slate-400">
+                                      Service {idx + 1}
+                                    </span>
+                                    <button
+                                      type="button"
+                                      onClick={() => remove(idx)}
+                                      className="text-[12px] font-semibold text-primary hover:underline"
+                                    >
+                                      Remove
+                                    </button>
+                                  </div>
+                                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                                    <Field
+                                      name={`services.${idx}.title`}
+                                      placeholder="Service title"
+                                      className="input-field py-2 text-[13px] sm:col-span-2"
+                                    />
+                                    <Field
+                                      name={`services.${idx}.tag`}
+                                      placeholder="Tag (e.g. MERN Stack)"
+                                      className="input-field py-2 text-[13px]"
+                                    />
+                                  </div>
+                                  <Field
+                                    name={`services.${idx}.target`}
+                                    placeholder="Target audience (e.g. Startups, dashboards)"
+                                    className="input-field py-2 text-[13px]"
+                                  />
+                                  <Field
+                                    name={`services.${idx}.description`}
+                                    as="textarea"
+                                    rows="2"
+                                    placeholder="Brief service description..."
+                                    className="input-field resize-none py-2 text-[13px]"
+                                  />
+                                  <Field
+                                    name={`services.${idx}.deliverablesText`}
+                                    placeholder="Deliverables (comma-separated, up to 6)"
+                                    className="input-field py-2 text-[13px]"
+                                  />
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                        </FieldArray>
+                      </div>
+
+                      {/* Workflow Steps */}
+                      <div className="rounded-xl border border-slate-200/80 p-4">
+                        <FieldArray name="workflowSteps">
+                          {({ push, remove }) => (
+                            <div className="space-y-3">
+                              <div className="flex items-center justify-between">
+                                <span className="text-[13.5px] font-bold text-[#1A2138]">Engineering Workflow Steps (Max 8)</span>
+                                <button
+                                  type="button"
+                                  onClick={() => push({ title: '', description: '', deliverable: '' })}
+                                  disabled={(values.workflowSteps || []).length >= 8}
+                                  className="inline-flex items-center gap-1 text-[12.5px] font-semibold text-[#1D6FD8] hover:underline disabled:opacity-40"
+                                >
+                                  <FaPlus className="h-2.5 w-2.5" /> Add Step
+                                </button>
+                              </div>
+                              {(values.workflowSteps || []).map((_, idx) => (
+                                <div key={idx} className="space-y-2.5 rounded-xl border border-slate-100 bg-slate-50/70 p-3">
+                                  <div className="flex items-center justify-between">
+                                    <span className="text-[11.5px] font-bold uppercase tracking-wider text-slate-400">
+                                      Phase {String(idx + 1).padStart(2, '0')}
+                                    </span>
+                                    <button
+                                      type="button"
+                                      onClick={() => remove(idx)}
+                                      className="text-[12px] font-semibold text-primary hover:underline"
+                                    >
+                                      Remove
+                                    </button>
+                                  </div>
+                                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                                    <Field
+                                      name={`workflowSteps.${idx}.title`}
+                                      placeholder="Step title"
+                                      className="input-field py-2 text-[13px]"
+                                    />
+                                    <Field
+                                      name={`workflowSteps.${idx}.deliverable`}
+                                      placeholder="Deliverable label (e.g. Feature checklist)"
+                                      className="input-field py-2 text-[13px]"
+                                    />
+                                  </div>
+                                  <Field
+                                    name={`workflowSteps.${idx}.description`}
+                                    as="textarea"
+                                    rows="2"
+                                    placeholder="What happens in this phase..."
+                                    className="input-field resize-none py-2 text-[13px]"
+                                  />
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                        </FieldArray>
                       </div>
                     </motion.div>
                   )}
@@ -552,7 +858,7 @@ export default function ProfileTab({ profile, onChanged, initialSubTab = 'hero' 
                 </AnimatePresence>
 
                 <div className="mt-6 flex flex-col gap-3 border-t border-slate-100 pt-5 sm:flex-row sm:items-center sm:justify-between">
-                  <span className="text-[12px] text-slate-400">Saves changes across all 5 tabs together.</span>
+                  <span className="text-[12px] text-slate-400">Saves changes across all {SUB_TABS.length} tabs together.</span>
                   <button
                     type="submit"
                     disabled={isSubmitting}

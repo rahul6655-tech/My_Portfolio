@@ -4,4 +4,5 @@ node_modules/
 build/
 dist/
 backend/uploads/
+backend/backups/
 .DS_Store

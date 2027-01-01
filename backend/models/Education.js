@@ -13,4 +13,6 @@ const educationSchema = new mongoose.Schema(
   },
 );
 
+educationSchema.index({ order: 1, createdAt: 1 });
+
 module.exports = mongoose.model('Education', educationSchema);

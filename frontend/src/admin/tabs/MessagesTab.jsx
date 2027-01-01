@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { toast } from 'react-toastify';
 import { FaCheck, FaEnvelopeOpen, FaReply, FaTrash } from 'react-icons/fa';
@@ -6,34 +6,52 @@ import { adminApi } from '../../services/api.js';
 import { formatRelativeDateTime } from '../../utils/formatDate.js';
 
 export default function MessagesTab({ messages, onChanged, searchQuery = '' }) {
+  // Optimistic local state mirrored from server props
+  const [localMessages, setLocalMessages] = useState(messages);
+  useEffect(() => {
+    setLocalMessages(messages);
+  }, [messages]);
+
   const visibleMessages = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    if (!q) return messages;
-    return messages.filter(
+    if (!q) return localMessages;
+    return localMessages.filter(
       (m) =>
         m.subject?.toLowerCase().includes(q) ||
         m.name?.toLowerCase().includes(q) ||
         m.email?.toLowerCase().includes(q) ||
         m.message?.toLowerCase().includes(q),
     );
-  }, [messages, searchQuery]);
+  }, [localMessages, searchQuery]);
+
   const toggleRead = async (msg) => {
+    const prev = localMessages;
+    const nextRead = !msg.read;
+    // Optimistic update
+    setLocalMessages((curr) =>
+      curr.map((item) => (item.id === msg.id ? { ...item, read: nextRead } : item)),
+    );
     try {
-      await adminApi.markMessageRead(msg.id, !msg.read);
-      toast.info(msg.read ? 'Marked as unread' : 'Marked as read');
+      await adminApi.markMessageRead(msg.id, nextRead);
+      toast.info(nextRead ? 'Marked as read' : 'Marked as unread');
       await onChanged();
     } catch (err) {
+      setLocalMessages(prev); // rollback on failure
       toast.error(err.message || 'Action failed.');
     }
   };
 
   const handleDelete = async (msg) => {
     if (!window.confirm(`Delete message from "${msg.name}"?`)) return;
+    const prev = localMessages;
+    // Optimistic removal
+    setLocalMessages((curr) => curr.filter((item) => item.id !== msg.id));
     try {
       await adminApi.deleteMessage(msg.id);
       toast.success('Message deleted!');
       await onChanged();
     } catch (err) {
+      setLocalMessages(prev); // rollback on failure
       toast.error(err.message || 'Delete failed.');
     }
   };

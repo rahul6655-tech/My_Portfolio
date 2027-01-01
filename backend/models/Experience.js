@@ -15,4 +15,6 @@ const experienceSchema = new mongoose.Schema(
   },
 );
 
+experienceSchema.index({ order: 1, createdAt: 1 });
+
 module.exports = mongoose.model('Experience', experienceSchema);

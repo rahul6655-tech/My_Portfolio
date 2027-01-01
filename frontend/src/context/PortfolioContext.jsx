@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { publicApi } from '../services/api.js';
 
 const PortfolioContext = createContext(null);
@@ -53,8 +53,13 @@ export function PortfolioProvider({ children }) {
     }
   }, [data.profile]);
 
+  const value = useMemo(
+    () => ({ ...data, loading, error, refreshPortfolio }),
+    [data, loading, error, refreshPortfolio],
+  );
+
   return (
-    <PortfolioContext.Provider value={{ ...data, loading, error, refreshPortfolio }}>
+    <PortfolioContext.Provider value={value}>
       {children}
     </PortfolioContext.Provider>
   );

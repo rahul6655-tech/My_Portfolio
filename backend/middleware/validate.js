@@ -1,3 +1,4 @@
+const mongoose = require('mongoose');
 const Yup = require('yup');
 
 function isSafeHttpUrl(v) {
@@ -60,6 +61,7 @@ const projectSchema = Yup.object({
   category: Yup.string().trim().min(2).max(60).required('Category is required'),
   detailCategory: Yup.string().trim().max(120).default(''),
   techStack: Yup.string().trim().max(180).default(''),
+  architectureFlow: Yup.string().trim().max(260).default(''),
   summary: Yup.string().trim().min(10).max(500).required('Summary is required'),
   highlights: Yup.array().of(Yup.string().trim().max(400)).default([]),
   thumbnailUrl: safeMediaUrl.required('Thumbnail image URL is required'),
@@ -129,6 +131,47 @@ const profileSchema = Yup.object({
     .max(3)
     .transform((arr) => (Array.isArray(arr) ? arr.map((s) => String(s || '').trim()).filter(Boolean) : []))
     .default([]),
+  highlightsStrip: Yup.array()
+    .of(Yup.string().trim().max(80))
+    .max(6)
+    .transform((arr) => (Array.isArray(arr) ? arr.map((s) => String(s || '').trim()).filter(Boolean) : []))
+    .default([]),
+  engineeringPillars: Yup.array()
+    .of(
+      Yup.object({
+        title: Yup.string().trim().min(2).max(60).required('Pillar title is required'),
+        description: Yup.string().trim().max(200).default(''),
+        accent: Yup.string().oneOf(['teal', 'coral', 'indigo', 'emerald']).default('teal'),
+      }),
+    )
+    .max(6)
+    .default([]),
+  services: Yup.array()
+    .of(
+      Yup.object({
+        title: Yup.string().trim().min(2).max(80).required('Service title is required'),
+        tag: Yup.string().trim().max(32).default(''),
+        target: Yup.string().trim().max(100).default(''),
+        description: Yup.string().trim().max(260).default(''),
+        deliverables: Yup.array()
+          .of(Yup.string().trim().max(60))
+          .max(6)
+          .transform((arr) => (Array.isArray(arr) ? arr.map((s) => String(s || '').trim()).filter(Boolean) : []))
+          .default([]),
+      }),
+    )
+    .max(6)
+    .default([]),
+  workflowSteps: Yup.array()
+    .of(
+      Yup.object({
+        title: Yup.string().trim().min(2).max(60).required('Step title is required'),
+        description: Yup.string().trim().max(220).default(''),
+        deliverable: Yup.string().trim().max(60).default(''),
+      }),
+    )
+    .max(8)
+    .default([]),
 
   projectsPerPage: Yup.number().integer().min(1).max(24).default(3),
 
@@ -148,18 +191,24 @@ const profileSchema = Yup.object({
   }).default({}),
 
   sections: Yup.object({
+    highlights: Yup.boolean().default(true),
     about: Yup.boolean().default(true),
     projects: Yup.boolean().default(true),
     experience: Yup.boolean().default(true),
     education: Yup.boolean().default(true),
     skills: Yup.boolean().default(true),
+    services: Yup.boolean().default(true),
+    workflow: Yup.boolean().default(true),
     cta: Yup.boolean().default(true),
   }).default({
+    highlights: true,
     about: true,
     projects: true,
     experience: true,
     education: true,
     skills: true,
+    services: true,
+    workflow: true,
     cta: true,
   }),
 });
@@ -201,6 +250,16 @@ function validateBody(schema) {
   };
 }
 
+function validateObjectId(paramName = 'id') {
+  return (req, res, next) => {
+    const value = req.params?.[paramName];
+    if (!mongoose.Types.ObjectId.isValid(value)) {
+      return res.status(400).json({ error: `Invalid ${paramName} format.` });
+    }
+    return next();
+  };
+}
+
 module.exports = {
   loginSchema,
   verify2faSchema,
@@ -213,4 +272,5 @@ module.exports = {
   contactSchema,
   passwordChangeSchema,
   validateBody,
+  validateObjectId,
 };

@@ -31,9 +31,17 @@ function RouteFallback() {
 function PublicLayout({ children }) {
   return (
     <div id="top" className="flex min-h-[100dvh] flex-col bg-white transition-colors duration-200 dark:bg-night">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-lg focus:bg-dark focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-white focus:shadow-lg"
+      >
+        Skip to content
+      </a>
       <ScrollProgress />
       <Navbar />
-      <main className="flex-1">{children}</main>
+      <main id="main-content" tabIndex={-1} className="flex-1 focus:outline-none">
+        {children}
+      </main>
       <Footer />
       <BackToTop />
     </div>

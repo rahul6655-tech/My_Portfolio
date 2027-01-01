@@ -14,6 +14,8 @@ const projectValidationSchema = Yup.object({
   year: Yup.string().trim().matches(/^\d{4}$/, 'Enter a 4-digit year').required('Year is required'),
   category: Yup.string().trim().min(2).max(60).required('Category is required'),
   detailCategory: Yup.string().trim().max(100),
+  techStack: Yup.string().trim().max(180),
+  architectureFlow: Yup.string().trim().max(260),
   summary: Yup.string().trim().min(10).max(500).required('Summary is required'),
   thumbnailUrl: Yup.string().trim().required('Thumbnail image is required'),
   featured: Yup.boolean(),
@@ -25,6 +27,11 @@ const projectValidationSchema = Yup.object({
 export default function ProjectsTab({ projects, onChanged, searchQuery = '', openAddCount = 0, onAddConsumed }) {
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState(null);
+  const [localProjects, setLocalProjects] = useState(projects);
+
+  useEffect(() => {
+    setLocalProjects(projects);
+  }, [projects]);
 
   useEffect(() => {
     if (openAddCount > 0) {
@@ -36,15 +43,15 @@ export default function ProjectsTab({ projects, onChanged, searchQuery = '', ope
 
   const visibleProjects = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    if (!q) return projects;
-    return projects.filter(
+    if (!q) return localProjects;
+    return localProjects.filter(
       (p) =>
         p.title?.toLowerCase().includes(q) ||
         p.category?.toLowerCase().includes(q) ||
         p.techStack?.toLowerCase().includes(q) ||
         p.year?.includes(q),
     );
-  }, [projects, searchQuery]);
+  }, [localProjects, searchQuery]);
 
   const openAdd = () => {
     setEditing(null);
@@ -58,7 +65,16 @@ export default function ProjectsTab({ projects, onChanged, searchQuery = '', ope
 
   const handleMove = async (project, delta) => {
     const targetOrder = project.order + delta;
-    if (targetOrder < 1 || targetOrder > projects.length) return;
+    if (targetOrder < 1 || targetOrder > localProjects.length) return;
+    const prev = localProjects;
+    // Optimistic reorder
+    const next = [...localProjects];
+    const fromIdx = next.findIndex((p) => p.id === project.id);
+    if (fromIdx !== -1) {
+      const [moved] = next.splice(fromIdx, 1);
+      next.splice(Math.max(0, Math.min(next.length, targetOrder - 1)), 0, moved);
+      setLocalProjects(next.map((p, i) => ({ ...p, order: i + 1 })));
+    }
     try {
       await adminApi.updateProject(project.id, {
         title: project.title,
@@ -67,6 +83,7 @@ export default function ProjectsTab({ projects, onChanged, searchQuery = '', ope
         category: project.category,
         detailCategory: project.detailCategory || '',
         techStack: project.techStack || '',
+        architectureFlow: project.architectureFlow || '',
         summary: project.summary,
         highlights: project.highlights || [],
         thumbnailUrl: project.thumbnailUrl,
@@ -78,17 +95,21 @@ export default function ProjectsTab({ projects, onChanged, searchQuery = '', ope
       });
       await onChanged();
     } catch (err) {
+      setLocalProjects(prev);
       toast.error(err.message || 'Could not reorder project.');
     }
   };
 
   const handleDelete = async (project) => {
     if (!window.confirm(`Delete project "${project.title}"?`)) return;
+    const prev = localProjects;
+    setLocalProjects((curr) => curr.filter((p) => p.id !== project.id));
     try {
       await adminApi.deleteProject(project.id);
       toast.success('Project deleted!');
       await onChanged();
     } catch (err) {
+      setLocalProjects(prev);
       toast.error(err.message || 'Delete failed.');
     }
   };
@@ -116,8 +137,8 @@ export default function ProjectsTab({ projects, onChanged, searchQuery = '', ope
               transition={{ duration: 0.18 }}
               className="flex flex-col overflow-hidden rounded-2xl bg-white shadow-[0_2px_12px_rgba(15,23,42,0.04)] transition-shadow hover:shadow-md sm:flex-row"
             >
-              <div className="h-44 w-full shrink-0 bg-tint sm:h-auto sm:w-44">
-                <img src={project.thumbnailUrl} alt={project.title} className="h-full w-full object-cover" />
+              <div className="aspect-[16/10] w-full shrink-0 bg-tint sm:w-44">
+                <img src={project.thumbnailUrl} alt={project.title} loading="lazy" decoding="async" className="h-full w-full object-cover" />
               </div>
               <div className="flex flex-1 flex-col justify-between p-4">
                 <div>
@@ -200,6 +221,7 @@ export default function ProjectsTab({ projects, onChanged, searchQuery = '', ope
                   category: editing.category,
                   detailCategory: editing.detailCategory || '',
                   techStack: editing.techStack || '',
+                  architectureFlow: editing.architectureFlow || '',
                   summary: editing.summary,
                   highlights: editing.highlights || [],
                   thumbnailUrl: editing.thumbnailUrl,
@@ -216,6 +238,7 @@ export default function ProjectsTab({ projects, onChanged, searchQuery = '', ope
                   category: '',
                   detailCategory: '',
                   techStack: '',
+                  architectureFlow: '',
                   summary: '',
                   highlights: [],
                   thumbnailUrl: '',
@@ -286,6 +309,17 @@ export default function ProjectsTab({ projects, onChanged, searchQuery = '', ope
               <div>
                 <label className="mb-1 block text-[13px] font-medium text-dark">Tech Stack (comma-separated)</label>
                 <Field name="techStack" placeholder="React.js, HTML, CSS, JavaScript" className="input-field" />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-[13px] font-medium text-dark">Architecture Flow (Optional)</label>
+                <Field
+                  name="architectureFlow"
+                  placeholder="React + Vite → Express.js REST API → MongoDB (Mongoose)"
+                  className="input-field font-mono text-[13px]"
+                />
+                <p className="mt-1 text-[11px] text-light">Separate steps with &rarr; (or -&gt; or |) to render a pipeline diagram.</p>
+                <ErrorMessage name="architectureFlow" component="p" className="mt-1 text-[12px] text-primary" />
               </div>
 
               <div>

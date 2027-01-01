@@ -15,4 +15,6 @@ const skillSchema = new mongoose.Schema(
   },
 );
 
+skillSchema.index({ category: 1, order: 1, createdAt: 1 });
+
 module.exports = mongoose.model('Skill', skillSchema);

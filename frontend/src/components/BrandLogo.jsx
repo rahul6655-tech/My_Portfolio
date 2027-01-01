@@ -8,7 +8,7 @@ const SIZE_PRESETS = {
   xl: { mark: 'h-24 w-24 sm:h-28 sm:w-28', text: 'text-[28px]', sub: 'text-[11px]' },
 };
 
-export function deriveBrandInitials(profile) {
+function deriveBrandInitials(profile) {
   const custom = String(profile?.brandInitials || '')
     .trim()
     .toUpperCase()

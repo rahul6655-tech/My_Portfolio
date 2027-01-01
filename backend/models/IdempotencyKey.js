@@ -1,0 +1,16 @@
+const mongoose = require('mongoose');
+
+const idempotencyKeySchema = new mongoose.Schema(
+  {
+    keyHash: { type: String, required: true, unique: true, index: true },
+    scope: { type: String, required: true },
+    statusCode: { type: Number, required: true },
+    responseBody: { type: mongoose.Schema.Types.Mixed, required: true },
+    expiresAt: { type: Date, required: true },
+  },
+  { timestamps: true },
+);
+
+idempotencyKeySchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
+
+module.exports = mongoose.model('IdempotencyKey', idempotencyKeySchema);

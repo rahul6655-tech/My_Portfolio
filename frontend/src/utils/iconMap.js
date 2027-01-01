@@ -9,6 +9,7 @@ import {
   FaFigma,
   FaGitAlt,
   FaHtml5,
+  FaJs,
   FaLayerGroup,
   FaMobileAlt,
   FaNodeJs,
@@ -20,14 +21,15 @@ import {
   FaStar,
   FaUsers,
 } from 'react-icons/fa';
-import { SiCplusplus, SiJavascript, SiMongodb, SiTailwindcss, SiTypescript } from 'react-icons/si';
+import { SiCplusplus, SiMongodb, SiTailwindcss, SiTypescript } from 'react-icons/si';
 
-export const SKILL_ICON_MAP = {
+const SKILL_ICON_MAP = {
   FaHtml5,
   FaBootstrap,
   FaReact,
   SiTailwindcss,
-  SiJavascript,
+  SiJavascript: FaJs,
+  FaJs,
   SiTypescript,
   FaNodeJs,
   FaServer,

@@ -222,11 +222,14 @@ export default function AdminAuthGate({ onAuthenticated }) {
         >
           {/* Left Editorial Visual Panel */}
           <div className="relative hidden overflow-hidden bg-[#162133] lg:flex lg:flex-col lg:justify-between">
-            <img
-              src="/images/admin-login-bg.jpg"
-              alt="Minimalist developer workspace"
-              className="absolute inset-0 h-full w-full object-cover object-center"
-            />
+            <picture className="absolute inset-0 block h-full w-full">
+              <source srcSet="/images/admin-login-bg.webp" type="image/webp" />
+              <img
+                src="/images/admin-login-bg.jpg"
+                alt="Minimalist developer workspace"
+                className="h-full w-full object-cover object-center"
+              />
+            </picture>
             <div className="absolute inset-0 bg-gradient-to-b from-[#0E1826]/80 via-[#102537]/40 to-[#0E1826]/88" />
 
             <div className="relative z-10 p-10 xl:p-12">

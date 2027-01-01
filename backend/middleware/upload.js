@@ -106,6 +106,35 @@ const verifyImageContent = createMagicVerifier(
   'Uploaded file content does not match a valid PNG, JPG, WebP, or GIF image.',
 );
 
+// Automatically optimizes uploaded PNG/JPG images to WebP (skips GIF & existing WebP)
+async function convertUploadedImageToWebP(req, _res, next) {
+  if (!req.file) return next();
+  const ext = path.extname(req.file.filename || '').toLowerCase();
+  if (!['.png', '.jpg', '.jpeg'].includes(ext)) return next();
+
+  try {
+    const sharp = require('sharp');
+    const sourcePath = req.file.path;
+    const baseName = path.basename(req.file.filename, ext);
+    const webpFilename = `${baseName}.webp`;
+    const webpPath = path.join(UPLOADS_DIR, webpFilename);
+
+    await sharp(sourcePath)
+      .rotate()
+      .resize({ width: 1600, withoutEnlargement: true })
+      .webp({ quality: 82 })
+      .toFile(webpPath);
+
+    await fsp.rm(sourcePath, { force: true }).catch(() => {});
+    req.file.filename = webpFilename;
+    req.file.path = webpPath;
+    req.file.mimetype = 'image/webp';
+  } catch {
+    // Graceful fallback: keep verified original PNG/JPG if WebP conversion fails
+  }
+  return next();
+}
+
 const verifyResumeContent = createMagicVerifier(
   matchesResumeMagicBytes,
   'Uploaded file content does not match a valid PDF, DOC, or DOCX document.',
@@ -155,5 +184,6 @@ module.exports = {
   uploadResume,
   verifyImageContent,
   verifyResumeContent,
+  convertUploadedImageToWebP,
   UPLOADS_DIR,
 };
